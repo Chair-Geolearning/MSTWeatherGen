@@ -299,7 +299,6 @@ plot_multivariate_st_covariances <- function(vgm, names) {
       filtered_vgm <- subset(vgm, v1 == variable1 & v2 == variable2 | v1 == variable2 & v2 == variable1)
 
       p <- ggplot2::ggplot(filtered_vgm, ggplot2::aes(x = dist, color = factor(lagtime))) +
-        ggplot2::geom_line(ggplot2::aes(y = vgmsim)) +
         ggplot2::geom_line(ggplot2::aes(y = vgmsim_true/2), linetype = "dashed", linewidth = 0.6) +
         ggplot2::geom_point(ggplot2::aes(y = cov)) +
         ggplot2::labs(title = paste(variable1, "vs", variable2), x = "", y = "") +
