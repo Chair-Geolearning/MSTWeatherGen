@@ -83,6 +83,32 @@ print(plot_params(spatial_iters, spatial_steps, aii_cols, "Evolution aii", "aii"
 nuii_cols <- grep("^nuii_", colnames(spatial_iters), value=TRUE)
 plot_params(spatial_iters, spatial_steps, nuii_cols, "Evolution nuii", "nuii")
 ```
+# 2. Plot de nui en fx de ai 
+
+```{r }
+aii_cols  <- grep("^aii_",  colnames(spatial_iters), value = TRUE)
+nuii_cols <- grep("^nuii_", colnames(spatial_iters), value = TRUE)
+
+# Les noms de variables (ex: "v1", "v2", "v3")
+var_names <- sub("^aii_", "", aii_cols)
+
+long_df <- do.call(rbind, lapply(seq_along(var_names), function(i) {
+  data.frame(
+    step     = spatial_steps,
+    variable = var_names[i],
+    aii      = spatial_iters[, aii_cols[i]],
+    nuii     = spatial_iters[, nuii_cols[i]]
+  )
+}))
+
+ggplot(long_df, aes(x = nuii, y = aii, color = variable)) +
+  geom_point(alpha = 0.6) +
+  geom_path(aes(group = variable), alpha = 0.4) +   # relie les itérations dans l'ordre
+  labs(title = "aii en fonction de nuii", x = "nuii (lissage)", y = "aii (portée)", color = "Variable") +
+  theme_minimal()
+```
+
+
 ### LOG-VRAISEMBLANCE SPATIALE
 
 ```{r }
