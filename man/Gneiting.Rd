@@ -4,25 +4,45 @@
 \alias{Gneiting}
 \title{Gneiting's Spatio-Temporal Covariance Model}
 \usage{
-Gneiting(h, u, par, rho2ij)
+Gneiting(h, u, par)
 }
 \arguments{
 \item{h}{Numeric vector of spatial distances.}
 
 \item{u}{Numeric vector of temporal distances.}
 
-\item{par}{Numeric vector of parameters for the covariance function.}
-
-\item{rho2ij}{Correlation parameter between variables i and j.}
+\item{par}{Numeric vector of all parameters for the covariance function (a, b, c, d, e, Ai, aii, nuii, ...).}
 }
 \value{
 Numeric vector of covariance values calculated using Gneiting's model.
 }
 \description{
-Computes the covariance based on Gneiting's spatio-temporal model. Intended for internal package use.
+Computes the covariance based on Gneiting's spatio-temporal model.
 }
 \details{
 This function implements the methods described in Section 2.4 in Equations 8 of the article
-*Stochastic Environmental Research and Risk Assessment, 2025* (DOI: 10.1007/s00477-024-02897-8).
+\emph{Stochastic Environmental Research and Risk Assessment, 2025} (DOI: 10.1007/s00477-024-02897-8).
+
+From
+\deqn{
+  C_{ij}^{(2)}(\mathbf{h},u) =  \beta_{ij}^{(2)} \exp(-r^{(2)}_{ij}|u|)
+  \frac{1}{(\eta_{ij}(u)+1)^{d/2}} C_\mathcal{M}\left(\mathbf{h};\sqrt{\frac{a_{ij}^2}{\eta_{ij}(u)+1}}, \nu_{ij}\right)
+}
+Gneiting :
+\deqn{
+  \frac{1}{(\eta_{ij}(u)+1)^{d/2}} C_\mathcal{M}\left(\mathbf{h};\sqrt{\frac{a_{ij}^2}{\eta_{ij}(u)+1}}, \nu_{ij}\right)
+}
+
+Here :
+\deqn{
+  \frac{a_{ii}^{\nu_{ii}}a_{jj}^{\nu_{jj}}}{a_{ij}^{\nu_{ij}}} \frac{\Gamma(\nu_{ij})}{\Gamma({\nu_{ii}})^{1/2}\Gamma({\nu_{jj}})^{1/2}} \sqrt{(1-{A_{i}}^2)(1-{A_{j}}^2)}
+  * \frac{1}{\eta_{ij}(u)} C_\mathcal{M}\left(\mathbf{h};\sqrt{\frac{a_{ij}^2}{\eta_{ij}(u)}}, \nu_{ij}\right)
+}
+
+and
+
+\deqn{
+  \eta_{ij}(u) =  \left((a |u|)^{2b} + 1\right)^{c} - A_{i}A_{j} \left((d |u|)^{2e}+1\right)^{-c}
+}
 }
 \keyword{internal}
