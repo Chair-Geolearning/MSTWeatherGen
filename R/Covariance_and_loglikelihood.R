@@ -1,11 +1,25 @@
 #' @title Matern Covariance Function
 #'
 #' @description
-#' Calculates the Matern covariance function for a given vector of distances. This function is intended for internal use within the package to compute spatial covariances with the Matern model. It is not exported for end-user interaction.
+#' Computes the Matérn covariance function for a vector of distances, with
+#' range parameter \eqn{r} and smoothness parameter \eqn{\nu}. This is the
+#' spatial kernel \eqn{C_\mathcal{M}} used inside the Gneiting space-time
+#' covariance (\code{\link{Gneiting}}, \code{\link{full_spatio_temporal_cov}}).
 #'
 #' @details
-#' This function implements the methods described in Sections 2.4 in Equations 8 and 9 of the article
+#' This function implements the methods described in Sections 2.4 in Equation 9 of the article
 #' \strong{Stochastic Environmental Research and Risk Assessment, 2025} (DOI: 10.1007/s00477-024-02897-8).
+#' 
+#' \deqn{
+#'   C_\mathcal{M}(h; r, \nu) = \frac{2^{1-\nu}}{\Gamma(\nu)}
+#'   \left(r h\right)^{\nu} K_{\nu}\!\left(r h\right),
+#'   \qquad \nu > 0,\ r > 0,
+#' }
+#' 
+#' where \eqn{K_{\nu}} is the modified Bessel function of the second kind and
+#' \eqn{\Gamma} the gamma function. The model is valid in any spatial
+#' dimension, normalised so that \eqn{C_\mathcal{M}(0; r, \nu) = 1}, and
+#' corresponds to a correlation function.
 #'
 #' @param h Numeric vector of distances between points.
 #' @param r Scalar range parameter of the Matern function, affecting the spatial correlation decay.
@@ -13,6 +27,10 @@
 #'
 #' @return Numeric vector representing the covariance values calculated using the Matern function for the distances in `h`.
 #'
+#' #' @seealso \code{\link{Gneiting}}, \code{\link{full_spatio_temporal_cov}},
+#'   \code{\link{compute_rho2}}
+#' 
+#' @md
 #' @keywords internal
 Matern <- function(h, r, v) {
   rt <- (2^(1 - v)) / gamma(v) * ((r * abs(h))^v) * besselK(r * abs(h), nu = v)
@@ -20,29 +38,159 @@ Matern <- function(h, r, v) {
   return(rt)
 }
 
+#' @title Full Spatio-Temporal Covariance
+#'
+#' @description
+#' Full covariance of the latent Gaussian fields of variables \eqn{i} and
+#' \eqn{j} at spatial lag \eqn{\mathbf{h}} and temporal lag \eqn{u}.
+#' \deqn{
+#'   C_{ij}(\mathbf{h},u) = C^{(1)}_{ij}(u) + C^{(2)}_{ij}(\mathbf{h},u).
+#' }
+#'
+#' @details
+#'  This function implements the methods described in Section 2.4 in Equations 6 of the article
+#' __Stochastic Environmental Research and Risk Assessment, 2025__ (DOI: 10.1007/s00477-024-02897-8).
+#' 
+#' \deqn{
+#'   C_{ij}(\mathbf{h},u) = C^{(1)}_{ij}(u) + C^{(2)}_{ij}(\mathbf{h},u).
+#' }
+#' ## Temporal component (Eq. 7)
+#' \deqn{
+#' C_{ij}^{(1)}(u) = \beta^{(1)}_{ij} \exp\left(-r^{(1)}_{ij}|u|\right)
+#' }
+#' with
+#' \deqn{
+#' 2\left(r^{(1)}_{ij}\right)^2 = \left(r_{ii}^{(1)}\right)^2 + \left(r_{jj}^{(1)}\right)^2}
+#' and
+#' \deqn{
+#' \beta^{(1)}_{ij} = \rho^{(1)}_{ij} \left(r_{ii}^{(1)} r_{jj}^{(1)}\right)^{1/2} \left(r_{ij}^{(1)}\right)^{-1}
+#' }
+#' 
+#' ## Spatio-Temporal component (Eq. 8)
+#' \deqn{
+#'   C_{ij}^{(2)}(\mathbf{h},u) =  \beta_{ij}^{(2)} \exp(-r^{(2)}_{ij}|u|)
+#'   \frac{1}{(\eta_{ij}(u)+1)^{d/2}} C_\mathcal{M}\left(\mathbf{h};\sqrt{\frac{a_{ij}^2}{\eta_{ij}(u)+1}}, \nu_{ij}\right)
+#' }
+#' with
+#' \deqn{
+#'   2\left(r^{(2)}_{ij}\right)^2 = \left(r_{ii}^{(2)}\right)^2 + \left(r_{jj}^{(2)}\right)^2
+#' }
+#' and
+#' \deqn{
+#'   2a^2_{ij} = a_{ii}^2 + a_{jj}^2 \quad \hbox{et}\quad 2\nu_{ij} = \nu_{ii} + \nu_{jj}
+#' }
+#'and  
+#' \deqn{
+#'   \eta_{ij}(u) =  \left((a |u|)^{2b} + 1\right)^{c} - A_{i}A_{j} \left((d |u|)^{2e}+1\right)^{-c}
+#' }
+#' 
+#' \deqn{
+#'   \beta_{ij}^{(2)} = \rho^{(2)}_{ij} \frac{a_{ii}^{\nu_{ii}}a_{jj}^{\nu_{jj}}}{a_{ij}^{\nu_{ij}}} \frac{\Gamma(\nu_{ij})}{\Gamma({\nu_{ii}})^{1/2}\Gamma({\nu_{jj}})^{1/2}} \frac{\left( r_{ii}^{(2)}r_{jj}^{(2)}\right)^{1/2}}{r_{ij}^{(2)}} \sqrt{(1-{A_{i}}^2)(1-{A_{j}}^2)}
+#' }
+#' 
+#' ## in the code
+#' 
+#' with d=2 in the code and \eqn{(\eta_{ij}(u)+1)^{d/2}} is coded as \eqn{\eta_{ij}(u)}
+#' 
+#' \eqn{w_{1,ij} = \sqrt{r^{(1)}_{ii} r^{(1)}_{jj}} / r^{(1)}_{ij}}
+#' and \eqn{\rho^{(1)}_{ij}} read from `par[.rho1ij]`
+#' 
+#' \eqn{w_{2,ij} = \sqrt{r^{(2)}_{ii} r^{(2)}_{jj}} / r^{(2)}_{ij}}
+#' 
+#' @param h Numeric vector of spatial distances.
+#' @param u Numeric vector of temporal lags.
+#' @param par Numeric vector of pair parameters (see details, order `parameters.R`).
+#' @param rho2ij Correlation \eqn{\rho^{(2)}_{ij}} between variables i and j.
+#'
+#' @return Numeric vector of covariance values \eqn{C_{ij}(\mathbf{h},u)}.
+#'
+#' @seealso \code{\link{Gneiting}}, \code{\link{Matern}}, \code{\link{compute_rho2}}, \code{\link{extract_rho1}}
+#' 
+#' @md
+#' @keywords internal
+full_spatio_temporal_cov <- function(h, u, par, rho2ij) {
+    
+  if (!is.numeric(par)) par <- as.numeric(par)
+  
+  # Unpack parameters from the 'par' vector for clarity.
+  # a       <- par[.a]
+  # b       <- par[.b]
+  # c       <- par[.c]
+  # d       <- par[.d]
+  # e       <- par[.e]
+  # Ai      <- par[.Ai]
+  # Aj      <- par[.Aj]
+  
+  # aii     <- par[.aii]   # portée Matérn variable i
+  # ajj     <- par[.ajj]   # portée Matérn variable j
+  # nuii    <- par[.nuii]  # lissage Matérn variable i
+  # nujj    <- par[.nujj]  # lissage Matérn variable j
+  rho1ij  <- par[.rho1ij]  # correlation temporelle pure 
+  r2ii    <- par[.r2ii]  # décroissance exp. spatiotemporelle variable i
+  r2jj    <- par[.r2jj]  # décroissance exp. spatiotemporelle variable j
+  r1ii    <- par[.r1ii]  # décroissance exp. temporelle variable i
+  r1jj    <- par[.r1jj]
+  
+  # # Cross parameters (calculated, never stored)
+  r1ij <- sqrt((r1ii^2 + r1jj^2) / 2)
+  r2ij <- sqrt((r2ii^2 + r2jj^2) / 2)
+  
+  # Weights
+  w1 <- sqrt(r1ii * r1jj) / r1ij
+  w2 <- sqrt(r2ii * r2jj) / r2ij
+  
+  beta1ij <- rho1ij * w1
+  beta2ij <- rho2ij * w2
+   
+  CC <- beta1ij * exp(-r1ij * abs(u)) + beta2ij * exp(-r2ij * abs(u)) * Gneiting(h, u, par)
+  
+  return(CC)
+}
+
 #' @title Gneiting's Spatio-Temporal Covariance Model
 #'
 #' @description
-#' Computes the covariance based on Gneiting's spatio-temporal model. Intended for internal package use.
+#' Computes the covariance based on Gneiting's spatio-temporal model.
 #'
 #' @details
 #'  This function implements the methods described in Section 2.4 in Equations 8 of the article
 #' *Stochastic Environmental Research and Risk Assessment, 2025* (DOI: 10.1007/s00477-024-02897-8).
+#' 
+#' From
+#' \deqn{
+#'   C_{ij}^{(2)}(\mathbf{h},u) =  \beta_{ij}^{(2)} \exp(-r^{(2)}_{ij}|u|)
+#'   \frac{1}{(\eta_{ij}(u)+1)^{d/2}} C_\mathcal{M}\left(\mathbf{h};\sqrt{\frac{a_{ij}^2}{\eta_{ij}(u)+1}}, \nu_{ij}\right)
+#' }
+#' Gneiting : 
+#' \deqn{
+#'   \frac{1}{(\eta_{ij}(u)+1)^{d/2}} C_\mathcal{M}\left(\mathbf{h};\sqrt{\frac{a_{ij}^2}{\eta_{ij}(u)+1}}, \nu_{ij}\right)
+#' }
+#' 
+#' Here :
+#' \deqn{
+#'   \frac{a_{ii}^{\nu_{ii}}a_{jj}^{\nu_{jj}}}{a_{ij}^{\nu_{ij}}} \frac{\Gamma(\nu_{ij})}{\Gamma({\nu_{ii}})^{1/2}\Gamma({\nu_{jj}})^{1/2}} \sqrt{(1-{A_{i}}^2)(1-{A_{j}}^2)}
+#'   * \frac{1}{\eta_{ij}(u)} C_\mathcal{M}\left(\mathbf{h};\sqrt{\frac{a_{ij}^2}{\eta_{ij}(u)}}, \nu_{ij}\right)
+#' }
+#' 
+#' and 
+#' 
+#' \deqn{
+#'   \eta_{ij}(u) =  \left((a |u|)^{2b} + 1\right)^{c} - A_{i}A_{j} \left((d |u|)^{2e}+1\right)^{-c}
+#' }
+#' 
 #'
 #' @param h Numeric vector of spatial distances.
 #' @param u Numeric vector of temporal distances.
-#' @param par Numeric vector of parameters for the covariance function.
-#' @param rho2ij Correlation parameter between variables i and j.
+#' @param par Numeric vector of all parameters for the covariance function (a, b, c, d, e, Ai, aii, nuii, ...).
 #'
 #' @return Numeric vector of covariance values calculated using Gneiting's model.
 #'
 #' @keywords internal
-Gneiting <- function(h, u, par, rho2ij) {
-  # Same function as Gneiting, but with new names for variables
+#' @md
+Gneiting <- function(h, u, par) {
   
   if (!is.numeric(par)) par <- as.numeric(par)
   
-  # Unpack parameters from the 'par' vector for clarity.
   a       <- par[.a]
   b       <- par[.b]
   c       <- par[.c]
@@ -50,48 +198,23 @@ Gneiting <- function(h, u, par, rho2ij) {
   e       <- par[.e]
   Ai      <- par[.Ai]
   Aj      <- par[.Aj]
+  aii     <- par[.aii]   # scale parameter Matérn variable i
+  ajj     <- par[.ajj]   # scale parameter Matérn variable j
+  nuii    <- par[.nuii]  # regularity Matérn variable i
+  nujj    <- par[.nujj]  # regularity Matérn variable j
   
-  aii     <- par[.aii]   # portée Matérn variable i
-  ajj     <- par[.ajj]   # portée Matérn variable j
-  nuii    <- par[.nuii]  # lissage Matérn variable i
-  nujj    <- par[.nujj]  # lissage Matérn variable j
-  rho1ij  <- par[.rho1ij]  # correlation temporelle pure 
-  r2ii    <- par[.r2ii]  # décroissance exp. spatiotemporelle variable i
-  r2jj    <- par[.r2jj]  # décroissance exp. spatiotemporelle variable j
-  r1ii    <- par[.r1ii]  # décroissance exp. temporelle variable i
-  r1jj    <- par[.r1jj]
-  
-  # Cross parameters (calculated, never stored)
   nuij <- (nuii + nujj) / 2
   aij  <- sqrt((aii^2 + ajj^2) / 2)
-  r1ij <- sqrt((r1ii^2 + r1jj^2) / 2)
-  r2ij <- sqrt((r2ii^2 + r2jj^2) / 2)
-  
-  # Temporal pseudo-variogram \eta_{ij}
+
+  # speudo variogramme
   etaij <- ((a * abs(u))^(2*b) + 1)^c -
     (Ai * Aj * ((d * abs(u))^(2*e) + 1)^(-c))
   
-  # Weights
-  w1 <- sqrt(r1ii * r1jj) / r1ij
-  w2 <- sqrt(r2ii * r2jj) / r2ij
-  
-  # Cross_factor Spatio Temp
   cross_factor <- ((aii^nuii * ajj^nujj) / aij^(2*nuij)) *
     (gamma(nuij) / (gamma(nuii)^(1/2) * gamma(nujj)^(1/2))) *
     sqrt((1 - Ai^2) * (1 - Aj^2))
-  
-  beta1ij <- rho1ij * w1
-  beta2ij <- rho2ij * w2 * cross_factor
-  
-  # Purely temporal component
-  Temp <- exp(-r1ij * abs(u))
-  
-  # Spatio-temporal component
-  SpatioTemp <- Matern(abs(h), r = sqrt(aij^2 / etaij), v = nuij) *
-    exp(-r2ij * abs(u)) / etaij
-  
-  
-  return(beta1ij * Temp + beta2ij * SpatioTemp)
+  G <- cross_factor * Matern(abs(h), r = sqrt(aij^2 / etaij), v = nuij) / etaij
+  return(G)
 }
 
 #' @title Construct Covariance Parameters DataFrame
@@ -218,8 +341,7 @@ compute_rho2 <- function(parm, names, cr) {
     w1     <- sqrt(parameters_pair[.r1ii] * parameters_pair[.r1jj]) / r1ij
     rho1ij <- parameters_pair[.rho1ij]
       
-    # cc = Gneiting(0, 0, par, rho2ij=1) = rho1ij*w1 + w2
-    cc    <- Gneiting(0, 0, parameters_pair, rho2ij = 1)
+    cc    <- full_spatio_temporal_cov(0, 0, parameters_pair, rho2ij = 1)
       
     # denom = w2,ij = cc - rho1ij*w1
     denom <- cc - rho1ij * w1
@@ -360,7 +482,7 @@ loglik <- function(par, parms, par_all, data, names, Vi, h, u, uh, cr) {
         #if (any(par[c(.a:.nujj, .r2ii:.r1jj)] < 0) | any(par[c(.Ai:.Aj)] > 1) | abs(par[.rho1ij]) > 1+ 1e-9) {
           return(1e20)                                          # ← fini pour L-BFGS-B
         } else {
-          cij <- Gneiting(h = h, u = u, par = par, rho2ij = rho2[Vi[v, 1], Vi[v, 2]])
+          cij <- full_spatio_temporal_cov(h = h, u = u, par = par, rho2ij = rho2[Vi[v, 1], Vi[v, 2]])
           cij   <- pmax(pmin(cij, 0.99), -0.99)     # ← borner cij
           delta <- pmax(1 - cij^2, 0.01)                     # ← éviter delta=0
           v1 <- data[, , Vi[v, 1]]
@@ -411,7 +533,7 @@ loglik <- function(par, parms, par_all, data, names, Vi, h, u, uh, cr) {
         #if (any(par[c(.a:.nujj, .r2ii:.r1jj)] < 1e-6) | any(par[c(.Ai:.Aj)] > 1+ 1e-9) | abs(par[.rho1ij]) > 1 + 1e-9) {
           return(1e20)
         } else {
-          cij <- Gneiting(h = h, u = u, par = par, rho2ij = rho2[Vi[v, 1], Vi[v, 2]])
+          cij <- full_spatio_temporal_cov(h = h, u = u, par = par, rho2ij = rho2[Vi[v, 1], Vi[v, 2]])
           cij   <- pmax(pmin(cij, 0.99), -0.99)     # ← borner cij
           delta <- pmax(1 - cij^2, 0.01)                     # ← éviter delta=0 double par feu
           v1 <- data[, , Vi[v, 1]]
@@ -755,7 +877,7 @@ cov_matrices <- function(par, coordinates, names, M) {
         # Retrieve parameters for the current pair of variables and calculate covariance
         cov_params <- par[(par$v1 == v1 & par$v2 == v2) | (par$v2 == v1 & par$v1 == v2), -c(1, 2)]
         rho2ij <- par$rho2ij[(par$v1 == v1 & par$v2 == v2) | (par$v2 == v1 & par$v1 == v2)]
-        cov <- Gneiting(h, u, cov_params, rho2ij)
+        cov <- full_spatio_temporal_cov(h, u, cov_params, rho2ij)
 
         # Filter to the current time point and reshape the covariance values into a matrix
         up <- (d$t1 == t1) & (d$t2 == 1)

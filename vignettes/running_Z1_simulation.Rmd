@@ -465,7 +465,7 @@ build_vgm_for_plot <- function(parm_mean, coordinates, lagstime = 0:tmax, nb_poi
         lagtime = u,
         dist    = dist_grid,
         cov     = NA_real_,
-        vgmsim  = Gneiting(h = dist_grid, u = u,
+        vgmsim  = full_spatio_temporal_cov(h = dist_grid, u = u,
                            par = par_vec, rho2ij = par_row$rho2ij)
       )
     }))
