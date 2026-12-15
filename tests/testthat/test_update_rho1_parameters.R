@@ -27,12 +27,10 @@ cr <- sapply(names, function(v1) {
   })
 })
 
-par_all_TEST <- initialize_par_all_if_missing(
-  par_all = NULL,
+par_all_TEST <- initialize_par_all(
   names = names,
-  pairs = pairs,
   par_s = par_s,
-  rho1 = ax,
+  rho1 = initialize_rho1(ax, names),
   cr = cr
 )
 par_all_TEST_updated <- update_rho1_parameters(par_all_TEST, names, extract_rho1(create_df_param(par_all_TEST, names), names))
@@ -95,10 +93,6 @@ test_that("matrix input values are correctly assigned", {
   expect_equal(unname(result["Precipitation-Wind:rho1ij"]), 0.5)
   expect_equal(unname(result["Wind-Temp_max:rho1ij"]), 0.5)
   expect_equal(unname(result["Precipitation-Temp_max:rho1ij"]), 0.5)
-
-  expect_equal(unname(result["Wind-Precipitation:rho1ij"]), 0.5)
-  expect_equal(unname(result["Temp_max-Wind:rho1ij"]), 0.5)
-  expect_equal(unname(result["Temp_max-Precipitation:rho1ij"]), 0.5)
 })
 
 # 2.

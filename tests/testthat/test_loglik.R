@@ -6,37 +6,33 @@ data("data", package = "MSTWeatherGen")
 data("coordinates", package = "MSTWeatherGen")
 names <- c("Precipitation", "Wind", "Temp_max")
 dates <- seq(as.Date("2018-01-01"), as.Date("2021-12-31"), by = "day")
-names <- c("Precipitation", "Wind", "Temp_max")
-seasons <- list(
-  s1 = list(min_day = 1, max_day = 29, min_month = 12, max_month = 2),
-  s2 = list(min_day = 1, max_day = 31, min_month = 3, max_month = 5),
-  s3 = list(min_day = 1, max_day = 31, min_month = 6, max_month = 8),
-  s4 = list(min_day = 1, max_day = 30, min_month = 9, max_month = 11)
-)
 
 # Parameters:
-par_all <- par_all
+# par_all is rebuilt from initialize_par_all() so it follows the current
+# parameter naming (the saved par_all.rds fixture predates the a1/Bi/... rename).
+par_s_mat <- do.call(cbind, par_s)
+par_all <- initialize_par_all(
+  names = names,
+  par_s = par_s_mat,
+  rho1 = initialize_rho1(ax_file, names),
+  cr = cr
+)
+
 Vi <- Vi
 uh <- uh
-uh <- uh[uh[, 1] == 0, ]
 cr <- cr
-ep <- ep
-max_it <- 50
-parms <- c(
-  "a1", "d1", "g1", "a2", "d2", "g2",
-  "b1", "e1", "l1", "b2", "e2", "l2", "c", "f", "m",
-  paste(names, "Ai", sep = ":"), paste(names, "Bi", sep = ":"),
-  paste(names, "Ci", sep = ":")
-)
-par <- par_all[parms]
-u <- NULL
-h <- NULL
 
-# -------------------------------------------------Tests -----------------------------------------------------------
+# All model parameters are optimized by loglik(); passing the full vector keeps
+# the test independent of which parameters are currently optimized in each stage.
+parms <- names(par_all)
+par <- par_all[parms]
+
+# loglik() no longer takes an `ep` argument: the variable pairs it needs are
+# taken from `Vi`, which has the same v1/v2 layout that `ep` used to provide.
 result <- loglik(
   par = par, parms = parms, par_all = par_all,
   data = data, names = names, Vi = Vi,
-  h = h, u = u, uh = uh, ep = ep, cr = cr
+  h = NULL, u = NULL, uh = uh, cr = cr
 )
 
 # 0.
@@ -57,7 +53,7 @@ test_that("deux appels identiques donnent le même résultat", {
   result1 <- loglik(
     par = par, parms = parms, par_all = par_all,
     data = data, names = names, Vi = Vi,
-    h = h, u = u, uh = uh, ep = ep, cr = cr
+    h = NULL, u = NULL, uh = uh, cr = cr
   )
   expect_equal(result, result1)
 })
@@ -67,7 +63,7 @@ test_that("changer les paramètres change le résultat", {
   result1 <- loglik(
     par = par * 0.9, parms = parms, par_all = par_all,
     data = data, names = names, Vi = Vi,
-    h = h, u = u, uh = uh, ep = ep, cr = cr
+    h = NULL, u = NULL, uh = uh, cr = cr
   )
   expect_false(isTRUE(all.equal(result, result1)))
 })

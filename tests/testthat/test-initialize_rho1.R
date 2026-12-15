@@ -10,7 +10,15 @@ dates <- seq(as.Date("2018-01-01"), as.Date("2021-12-31"), by = "day")
 wt_id <- 2:100
 
 # Build a reference cov_spatial data.frame through process_spatial_covariance
-cov_spatial <- process_spatial_covariance(data, dates, coordinates, wt_id, names)
+# The second argument is the distance matrix, not the coordinates.
+dist_matrix <- spatial_distance_matrix(coordinates)
+cov_spatial <- process_spatial_covariance(
+  data,
+  dates,
+  dist_matrix,
+  wt_id,
+  names
+)
 
 # --- Tests ---
 
@@ -27,8 +35,10 @@ test_that("initialize_rho1 returns a symmetric matrix named by variables", {
 
 # 2.
 test_that("initialize_rho1 keeps only the largest-distance covariance", {
-  cov_max <- cov_spatial[cov_spatial$lagtime == 0 &
-                           cov_spatial$dist == max(cov_spatial$dist), ]
+  cov_max <- cov_spatial[
+    cov_spatial$lagtime == 0 &
+      cov_spatial$dist == max(cov_spatial$dist),
+  ]
   rho1 <- initialize_rho1(cov_spatial, names)
 
   # w1 as computed in the function
@@ -53,8 +63,11 @@ test_that("initialize_rho1 keeps only the largest-distance covariance", {
 # 3.
 test_that("initialize_rho1 fills the lower triangle symmetrically", {
   rho1 <- initialize_rho1(cov_spatial, names)
-  expect_equal(rho1["Wind", "Precipitation"], rho1["Precipitation", "Wind"],
-               tolerance = 1e-12)
+  expect_equal(
+    rho1["Wind", "Precipitation"],
+    rho1["Precipitation", "Wind"],
+    tolerance = 1e-12
+  )
 })
 
 # 4.
@@ -69,8 +82,8 @@ test_that("initialize_rho1 is invariant to row reordering of cov_spatial", {
 test_that("initialize_rho1 works with a hand-built cov_spatial (3x3)", {
   hand <- data.frame(
     lagtime = rep(0, 6),
-    dist    = rep(982, 6),
-    cov     = c(1.0, 0.5, 0.3, 0.4, -0.1, 0.2), # v1-v1,v2-v2,v3-v3,v1-v2,v1-v3,v2-v3
+    dist = rep(982, 6),
+    cov = c(1.0, 0.5, 0.3, 0.4, -0.1, 0.2), # v1-v1,v2-v2,v3-v3,v1-v2,v1-v3,v2-v3
     v1 = c("v1", "v2", "v3", "v1", "v1", "v2"),
     v2 = c("v1", "v2", "v3", "v2", "v3", "v3")
   )
@@ -87,9 +100,12 @@ test_that("initialize_rho1 works with a hand-built cov_spatial (3x3)", {
 test_that("initialize_rho1 is robust to extra rows at other lags/distances", {
   # add a spurious row with lagtime = 1 and a smaller distance
   extra <- data.frame(
-    lagtime = 1, dist = 0, cov = 99,
+    lagtime = 1,
+    dist = 0,
+    cov = 99,
     v = "Precipitation-Precipitation",
-    v1 = "Precipitation", v2 = "Precipitation"
+    v1 = "Precipitation",
+    v2 = "Precipitation"
   )
   rho1 <- initialize_rho1(rbind(cov_spatial, extra), names)
   rho1_ref <- initialize_rho1(cov_spatial, names)

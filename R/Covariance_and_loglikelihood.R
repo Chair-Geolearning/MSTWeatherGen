@@ -605,6 +605,10 @@ loglik <- function(par, parms, par_all, data, names, Vi, h, u, uh, cr) {
 #' @param data data 3D array of observed spatial data.
 #' @param h Vector of spatial distances between observations, used in the covariance function.
 #' @param uh Matrix specifying indices for pairing spatial observations for which the log-likelihood is calculated.
+#'        It must have at least 8 columns: the first 6 hold the lag, the distance and
+#'        the two index pairs; columns 7 and 8 hold the truncation thresholds of the
+#'        two paired observations, filled by `estimation_gf()` from `threshold_precip`.
+#'        `-Inf` is accepted and replaced by the 0.99 quantile (-2.58); `NA` is an error.
 #' @param v Index of the variable within `data` for which the log-likelihood is computed.
 #'
 #' @return negatif Log-likelihood value for the spatial data under the Matérn covariance model.
@@ -614,6 +618,22 @@ loglik <- function(par, parms, par_all, data, names, Vi, h, u, uh, cr) {
 #' @keywords internal
 loglik_spatial <- function(par, data, h, uh, v) {
   #debut <- Sys.time()
+
+  # uh must carry the two threshold columns added by estimation_gf(). A NA
+  # there (typically a caller indexing threshold_precip by the wrong key) would
+  # otherwise only surface deep inside VGAM::pbinorm(), which refuses NAs with
+  # a cryptic message. -Inf is a legitimate "always dry" threshold and is
+  # replaced by the 0.99 quantile a bit further down.
+  if (ncol(uh) < 8) {
+    stop("loglik_spatial(): 'uh' must have at least 8 columns, the last two ",
+         "holding the truncation thresholds of the two paired observations ",
+         "(got ", ncol(uh), ").", call. = FALSE)
+  }
+  if (anyNA(uh[, 7:8])) {
+    stop("loglik_spatial(): the threshold columns 7:8 of 'uh' contain ",
+         sum(is.na(uh[, 7:8])), " NA(s). They must be filled per pair, as ",
+         "estimation_gf() does with threshold_precip.", call. = FALSE)
+  }
 
   # Penalize negative parameters to enforce model constraints.
   if (par[.matern_a]  < .lower_spatial[.matern_a] - .numeric_tolerance  |

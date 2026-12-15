@@ -1,95 +1,3 @@
-#' Generate All Combinations of Variable Index Pairs
-#'
-#' Constructs a matrix containing all possible combinations of variable names, including self-pairs and cross-pairs. This facilitates the analysis and modeling of interactions between different variables in a multivariate dataset.
-#'
-#' This function implements the methods described in Section 3.3 of the article, functions log_lik and log
-#' *Stochastic Environmental Research and Risk Assessment, 2025* (DOI: 10.1007/s00477-024-02897-8).
-#'
-#' @param names Vector of variable names from which pairs are to be generated.
-#'
-#' @return A data frame where each row represents a pair of variables, with columns 'v1' and 'v2' indicating the variable names in the pair. This includes both self-pairs (where 'v1' and 'v2' are the same) and cross-pairs (where 'v1' and 'v2' are different).
-#'
-#' @keywords internal
-#' @noRd
-
-generate_variable_index_pairs <- function(names) {
-  # This function creates a matrix with all combinations of variable names
-  u1 <- sapply(names, function(v1) sapply(names, function(v2) v1))
-  u2 <- sapply(names, function(v1) sapply(names, function(v2) v2))
-  ep <- data.frame(cbind(u1[!upper.tri(u1)], u2[!upper.tri(u2)]))
-  names(ep) <- c("v1", "v2")
-  ep <- rbind(ep[ep$v1 == ep$v2, ], ep[!ep$v1 == ep$v2, ])
-
-  return(ep)
-}
-#' Initialize Model Parameters If Missing
-#'
-#' Sets up the `par_all` vector with default values or based on provided parameters if it hasn't been initialized. This function ensures that all necessary model parameters are prepared for the modeling process.
-#'
-#' This function implements the methods described in Section 3.3 of the article
-#' *Stochastic Environmental Research and Risk Assessment, 2025* (DOI: 10.1007/s00477-024-02897-8).
-#'
-#' @param par_all Existing vector of all model parameters; if NULL, it will be initialized.
-#' @param names Vector of variable names involved in the model.
-#' @param pairs Generated pairs of variables for which parameters are set.
-#' @param par_s Initial scaling parameters for the covariance function.
-#' @param rho1 Correction term parameters to be updated in `par_all`.
-#' @param cr Initial correlation matrix used for beta computation.
-#'
-#' @return Updated `par_all` vector with all model parameters, including default and specified values.
-#'
-#' @keywords internal
-#' @importFrom stats setNames
-#' @noRd
-initialize_par_all_if_missing <- function(par_all, names, pairs, par_s, rho1, cr) {
-  # Initialize the `par_all` vector if it is missing, with default values or using `par_s`
-  if (is.null(par_all)) {
-    names_par_all <- c(
-      paste(pairs, "rho2ij", sep = ":"),
-      "a", "b", "c", "d", "e",
-      paste(names, "Ai", sep = ":"),
-      paste(pairs[1:length(names)], "aii", sep = ":"),   # ← self-pairs
-      paste(pairs[1:length(names)], "nuii", sep = ":"),  # ← self-pairs
-      paste(pairs, "rho1ij", sep = ":"),
-      paste(names, "r2ii", sep = ":"),   # ← par variable (nouveau)
-      paste(names, "r1ii", sep = ":")    # ← par variable (nouveau)
-    )
-
-    par_all <- setNames(rep(0.1, length(names_par_all)), names_par_all)
-    par_all[paste(pairs[1:length(names)], "rho2ij", sep = ":")] <- 1 
-    par_all[paste(pairs[1:length(names)], "aii", sep = ":")] <- par_s[1, ]
-    par_all[paste(pairs[1:length(names)], "nuii", sep = ":")] <- par_s[2, ]
-    par_all[paste(pairs[1:length(names)], "rho1ij", sep = ":")] <- .init[.rho1ii] 
-    par_all[paste(pairs[(length(names)+1):length(pairs)], "rho1ij", sep = ":")] <- .init[.rho1ij] 
-    par_all[paste(names, "Ai", sep=":")] <- .init[.Ai]
-    par_all[paste(names, "r2ii", sep=":")] <- .init[.r2ii]
-    par_all[paste(names, "r1ii", sep=":")] <- .init[.r1ii]
-    parm_eta <- c("a", "b", "c", "d", "e")  
-    par_all[parm_eta] <- c(.init[.a], .init[.b], .init[.c], .init[.d], .init[.e])
-  }
-
-  # Update rho1 parameters based on covariance information
-  # il prend par all et mets rho1 dela signature dans par ll
-  par_all <- update_rho1_parameters(par_all, names, rho1)
-  
-  # partie 'check je pense'
-  parm <- create_df_param(par_all, names)
-  rho2 <- try(compute_rho2(parm, names, cr), silent = T)
-  # A rechecker sur le try de cholesky car on fait nearPD dans rho2
-  #ch <- try(chol(rho2), silent = T)
-  # TO-RECHECK
-  if (is.character(rho2)) {
-    print("RHO2ij pas bon !?")
-    #par_s <- matrix(rep(1, length(names)^2), ncol = length(names), nrow = length(names))
-    par_all[paste(pairs[1:length(names)], "aii", sep = ":")] <- 1
-    par_all[paste(pairs[1:length(names)], "nuii", sep = ":")] <- 1
-    # Utile ou pas ?? a rechecker!
-    par_all <- update_rho1_parameters(par_all, names, rho1)
-  }
-  
-  return(par_all)
-}
-
 #' Initialize Model Parameters
 #'
 #' Sets up the `par_all` vector with default values or based on provided parameters.
@@ -933,7 +841,9 @@ selectPoints <- function(dist_matrix, betaIndex, v) {
 #' @param coordinates A matrix or data frame containing the coordinates of points.
 #' @param dist_matrix distances matrix between coordinates points
 #' @param n1 The number of points to uniformly distribute across the spatial domain.
+#'   Must be a single integer between 1 and the number of sites.
 #' @param n2 The number of points to select based on proximity to each of the n1 points.
+#'   Must be a single integer between 0 (centroids only) and the number of sites.
 #'
 #' @return A matrix where each row represents a pair of indices corresponding to the spatial location pairs selected for analysis.
 #'
@@ -942,6 +852,24 @@ selectPoints <- function(dist_matrix, betaIndex, v) {
 #' @importFrom stats dist
 generate_spatial_index_pairs <- function(coordinates, dist_matrix, n1, n2) {
   Ns <- nrow(coordinates)
+
+  # n1 centroids are picked by k-means: at least one, and no more than one per site
+  if (!is.numeric(n1) || length(n1) != 1 || is.na(n1) || n1 < 1 || n1 > Ns) {
+    stop("`n1` must be a single integer between 1 and ", Ns, ".", call. = FALSE)
+  }
+  # each centroid draws n2 neighbours among the Ns sites (the centroid included)
+  if (!is.numeric(n2) || length(n2) != 1 || is.na(n2) || n2 < 0 || n2 > Ns) {
+    stop("`n2` must be a single integer between 0 and ", Ns, ".", call. = FALSE)
+  }
+  n1 <- as.integer(n1)
+  n2 <- as.integer(n2)
+
+  # selectPoints() indexes dist_matrix rows and columns by the site indices
+  if (!is.matrix(dist_matrix) || !is.numeric(dist_matrix) ||
+    any(dim(dist_matrix) != Ns)) {
+    stop("`dist_matrix` must be a numeric ", Ns, " x ", Ns, " matrix.", call. = FALSE)
+  }
+
   rs <- selectUniformPointsIndices(coordinates, n1)
   Si <- sapply(rs, function(p1) {
     rs1 <- selectPoints(dist_matrix, p1, v = n2)

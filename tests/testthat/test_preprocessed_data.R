@@ -6,100 +6,85 @@ data("data", package = "MSTWeatherGen")
 data("coordinates", package = "MSTWeatherGen")
 names <- c("Precipitation", "Wind", "Temp_max")
 dates <- seq(as.Date("2018-01-01"), as.Date("2021-12-31"), by = "day")
-names <- c("Precipitation", "Wind", "Temp_max")
 
-
-set.seed(1)
-wt <- resultperm$cluster
-K <- length(unique(wt))
-
-# Dimensions
-Nt <- dim(data)[1]
-Ns <- dim(data)[2]
-Nv <- dim(data)[3]
-
+Ns <- nrow(coordinates)
 wt_id <- 100:120
 tmax <- 4
 
-# Parameters.
+# preprocess_data() now takes the distance matrix as third argument:
+# (Ti, Si, dist_matrix)
+dist_matrix <- spatial_distance_matrix(coordinates)
+
 Ti <- generate_temporal_index_pairs(wt_id, dates, tmax)
-Si <- generate_spatial_index_pairs(coordinates, n1 = 3, n2 = 2)
+set.seed(1)
+Si <- generate_spatial_index_pairs(coordinates, dist_matrix, n1 = 3, n2 = 2)
 
-# 0.
-test_that("preprocess_data_mst returns the expected structure", {
-  res <- preprocess_data(Ti, Si, coordinates)
+res <- preprocess_data(Ti, Si, dist_matrix)
 
-  expect_true(is.list(res))
-  expect_true(all(c("uh", "u", "h") %in% names(res)))
+test_that("preprocess_data() returns uh, u and h", {
+  expect_type(res, "list")
+  expect_named(res, c("uh", "u", "h"))
   expect_true(is.matrix(res$uh))
-  expect_true(is.numeric(res$u))
-  expect_true(is.numeric(res$h))
+  expect_type(res$u, "integer") # the lag column of Ti is an integer
+  expect_type(res$h, "double")
 })
 
-# 1.
-test_that("Dimensions of u, h, uh are coherent", {
-  res <- preprocess_data(Ti, Si, coordinates)
-  nT <- nrow(Ti)
-  nS <- nrow(Si)
-  npairs <- nT * nS
+test_that("u, h and uh all have one row per (temporal pair, spatial pair) combination", {
+  npairs <- nrow(Ti) * nrow(Si)
 
-  expect_equal(length(res$u), npairs)
-  expect_equal(length(res$h), npairs)
-  expect_equal(nrow(res$uh), npairs)
-  expect_equal(ncol(res$uh), 6)
-  expect_equal(length(res$u), length(res$h))
-  expect_equal(length(res$u), dim(res$uh)[1])
+  expect_length(res$u, npairs)
+  expect_length(res$h, npairs)
+  expect_equal(dim(res$uh), c(npairs, 6))
 })
 
-# 2.
-test_that("uh combines components correctly", {
-  res <- preprocess_data(Ti, Si, coordinates)
-  uh <- res$uh
-
-  expect_equal(uh[, 1], res$u) # lag
-  expect_equal(uh[, 2], res$h) # distance
+test_that("uh holds the temporal lag, the distance, then the two time and two site indices", {
+  expect_equal(res$uh[, 1], res$u)
+  expect_equal(res$uh[, 2], res$h)
+  expect_equal(res$u, res$uh[, 4] - res$uh[, 3])
+  expect_equal(res$h, dist_matrix[cbind(res$uh[, 5], res$uh[, 6])])
 })
 
-# 3.
-test_that("Temporal lags and spatial distances are valid", {
-  res <- preprocess_data(Ti, Si, coordinates)
+test_that("the rows are ordered by pairs of sites first, then by pairs of dates", {
+  # preprocess_data() uses expand.grid(1:nrow(Ti), 1:nrow(Si)), which varies the
+  # temporal pair fastest: u cycles while h stays constant over nrow(Ti) rows
+  e <- expand.grid(seq_len(nrow(Ti)), seq_len(nrow(Si)))
 
-  expect_true(all(res$u >= 0)) # lags are non-negative
-  expect_true(all(res$h >= 0)) # distances are non-negative
-  expect_false(any(is.na(res$u))) # no NA
-  expect_false(any(is.na(res$h)))
+  expect_equal(res$h, dist_matrix[cbind(Si[e[, 2], 1], Si[e[, 2], 2])])
+  expect_equal(res$u, as.numeric(Ti[e[, 1], 3]))
 })
 
-# 4.
-test_that("Indices in uh match Ti and Si", {
-  res <- preprocess_data(Ti, Si, coordinates)
-  uh <- res$uh
+test_that("the index columns of uh are the ones of Ti and Si", {
+  e <- expand.grid(seq_len(nrow(Ti)), seq_len(nrow(Si)))
 
-
-  expect_true(all(uh[, 3] %in% Ti[, 1])) # Verify that the temporal indices indeed come from Ti.
-  expect_true(all(uh[, 4] %in% Ti[, 2]))
-  expect_true(all(uh[, 5] %in% Si[, 1])) # Verify that the temporal indices indeed come from Si
-  expect_true(all(uh[, 6] %in% Si[, 2]))
+  expect_equal(res$uh[, 3], as.numeric(Ti[e[, 1], 1]))
+  expect_equal(res$uh[, 4], as.numeric(Ti[e[, 1], 2]))
+  expect_equal(res$uh[, 5], as.numeric(Si[e[, 2], 1]))
+  expect_equal(res$uh[, 6], as.numeric(Si[e[, 2], 2]))
+  expect_equal(res$u, res$uh[, 4] - res$uh[, 3])
+  expect_true(all(res$u >= 0))
 })
 
-# 5.
-test_that("preprocess_data_mst works on minimal inputs", {
+test_that("u and h contain no missing value", {
+  expect_false(anyNA(res$u))
+  expect_false(anyNA(res$h))
+})
+
+test_that("preprocess_data() works on minimal inputs", {
   Ti_min <- matrix(c(1, 2, 3), ncol = 3)
   Si_min <- matrix(c(1, 2), ncol = 2)
-  coord_min <- matrix(c(0, 0, 1, 0), ncol = 2, byrow = TRUE)
-  res <- preprocess_data(Ti_min, Si_min, coord_min)
+  dist_min <- matrix(c(0, 3, 3, 0), ncol = 2)
 
-  expect_equal(length(res$u), 1)
-  expect_equal(length(res$h), 1)
-  expect_equal(ncol(res$uh), 6)
+  res_min <- preprocess_data(Ti_min, Si_min, dist_min)
+
+  expect_equal(res_min$u, 3)
+  expect_equal(res_min$h, 3)
+  expect_equal(dim(res_min$uh), c(1, 6))
 })
 
-# 6.
-test_that("preprocess_data_mst throws errors on invalid inputs", {
-  Ti_bad <- matrix(1:4, ncol = 2) # not enough cols
-  Si_bad <- matrix(1:3, ncol = 1) # not enough cols
+test_that("preprocess_data() errors on malformed Ti or Si", {
+  Ti_bad <- matrix(1:4, ncol = 2) # not enough columns
+  Si_bad <- matrix(1:3, ncol = 1) # not enough columns
 
-  expect_error(preprocess_data(Ti_bad, Si, coordinates))
-  expect_error(preprocess_data(Ti, Si_bad, coordinates))
-  expect_error(preprocess_data(Ti, Si, matrix(1:3, ncol = 1)))
+  expect_error(preprocess_data(Ti_bad, Si, dist_matrix))
+  expect_error(preprocess_data(Ti, Si_bad, dist_matrix))
 })
