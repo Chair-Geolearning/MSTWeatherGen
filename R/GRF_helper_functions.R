@@ -35,7 +35,13 @@ initialize_par_all <- function(names, par_s, rho1, cr) {
   par_all[paste(pairs[1:length(names)], "aii", sep = ":")] <- par_s[1, ]
   par_all[paste(pairs[1:length(names)], "nuii", sep = ":")] <- par_s[2, ]
   par_all[paste(pairs[1:length(names)], "rho1ij", sep = ":")] <- .init[.rho1ii] 
-  par_all[paste(pairs[(length(names)+1):length(pairs)], "rho1ij", sep = ":")] <- .init[.rho1ij] 
+  # Only cross-pairs here: the self-pairs are the first `length(names)` rows.
+  # `(length(names) + 1):length(pairs)` degenerates to c(n + 1, n) when there
+  # is a single variable, which created a bogus "NA:rho1ij" parameter.
+  cross_pairs <- pairs[-seq_len(length(names))]
+  if (length(cross_pairs)) {
+    par_all[paste(cross_pairs, "rho1ij", sep = ":")] <- .init[.rho1ij]
+  }
   par_all[paste(names, "Ai", sep=":")] <- .init[.Ai]
   par_all[paste(names, "r2ii", sep=":")] <- .init[.r2ii]
   par_all[paste(names, "r1ii", sep=":")] <- .init[.r1ii]
@@ -218,6 +224,11 @@ process_spatial_covariance <- function(data, dates, dist_matrix, wt_id, names){
 #' @return a matrix of correlation
 #' @keywords internal
 process_empirical_correlation <- function(data, names){
+  # Both callers subset `data` before handing it over (one variable, one
+  # weather type), and `data[, , v]` drops the variable dimension in the
+  # univariate case. Subsetting with `drop = FALSE` keeps a 3-D array so the
+  # indexing below works for any number of variables.
+  data <- data[, , names, drop = FALSE]
   # Pearson correlation coefficient at spatial distance h=0 and temporal lag u=0, averaged over space.
   # Empirical estimator of the pointwise correlation (0,0) on the empirical Z (latent field);
   # with unit-variance latent fields this equals the pointwise covariance Cij(0,0).
@@ -619,6 +630,7 @@ set_spatial_bounds <- function(dist_matrix) {
   new_upper_spatial <- .upper_spatial
   new_upper_spatial[.matern_a] <- upper_aii
   
+  ## Check this functions is needed ? use <<-
   assignInMyNamespace(".lower", new_lower)
   assignInMyNamespace(".upper", new_upper)
   assignInMyNamespace(".lower_spatial", new_lower_spatial)
@@ -690,7 +702,11 @@ estimation_gf <- function(data, wt_id, max_it, dates, tmax, names,
   # Initialize spatial parameters
   par_s <- init_space_par(data = data, names = names, h = h[u == 0], uh = uh[u == 0, ], max_it = max_it)
   par_s <- do.call(cbind, par_s)
-  par_s[2, ] <- c(0.5, 1, 2) 
+  # initial smoothness for the Nv variables (one column per variable): the
+  # paper's values for a trivariate case, truncated to shorter ones so that
+  # univariate/bivariate data do not error here.
+  nu_init <- c(0.5, 1, 2)[seq_len(ncol(par_s))]
+  par_s[2, ] <- nu_init
   
   ## cov_spatial ici pour le moment avec données du wt
   cov_spatial <- process_spatial_covariance(data, dates, dist_matrix, wt_id, names)
@@ -698,7 +714,9 @@ estimation_gf <- function(data, wt_id, max_it, dates, tmax, names,
   rho1_init <- initialize_rho1(cov_spatial, names)
   
   ## CR ici avec les données du wt (C(0,0))
-  cr = process_empirical_correlation(data[wt_id,,], names)
+  # drop = FALSE: the variable dimension is otherwise dropped when `names`
+  # holds a single variable, which process_empirical_correlation() needs.
+  cr = process_empirical_correlation(data[wt_id, , , drop = FALSE], names)
 
   # Check and initialize par_all
   par_all <- initialize_par_all(names, par_s, rho1_init, cr)
