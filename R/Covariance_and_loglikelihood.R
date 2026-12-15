@@ -360,7 +360,8 @@ compute_rho2 <- function(parm, names, cr) {
   }
   
   # Vérifier DP et corriger si nécessaire
-  rho2 <- Matrix::nearPD(rho2)$mat
+  rho2 <- as.matrix(Matrix::nearPD(rho2)$mat)
+  dimnames(rho2) <- list(names, names)
 
   return(rho2)
 }
