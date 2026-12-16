@@ -113,10 +113,27 @@ test_that("nearPD is applied to non-positive definite matrix", {
 })
 
 # 3.
+# A zero matrix is a degenerate but legal input: the diagonal is floored at
+# .numeric_tolerance (variance > 0), which makes it positive definite enough
+# for nearPD. It is therefore repaired, not rejected.
 test_that("all zeros matrix (extreme case)", {
   ax_zeros <- matrix(0, nrow = 3, ncol = 3)
 
-  expect_error(result <- update_rho1_parameters(par_all_TEST, names, ax_zeros))
+  expect_no_error(
+    result <- update_rho1_parameters(par_all_TEST, names, ax_zeros)
+  )
+
+  expect_type(result, "double")
+  expect_false(anyNA(result))
+  expect_equal(length(result), length(par_all_TEST))
+
+  # Self-pairs are floored at the tolerance, cross-pairs stay at zero
+  expect_equal(unname(result["Precipitation-Precipitation:rho1ij"]), .numeric_tolerance)
+  expect_equal(unname(result["Wind-Wind:rho1ij"]), .numeric_tolerance)
+  expect_equal(unname(result["Temp_max-Temp_max:rho1ij"]), .numeric_tolerance)
+  expect_equal(unname(result["Precipitation-Wind:rho1ij"]), 0)
+  expect_equal(unname(result["Wind-Temp_max:rho1ij"]), 0)
+  expect_equal(unname(result["Precipitation-Temp_max:rho1ij"]), 0)
 })
 
 # 4.
