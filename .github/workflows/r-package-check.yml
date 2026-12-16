@@ -30,9 +30,20 @@ jobs:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
       R_TEST_ALL: "FALSE"
+      # R 4.0.0 predates current CRAN binaries on Noble; point at the Posit
+      # Package Manager binary repo built for this R version and distro.
+      RSPM: "https://packagemanager.posit.co/cran/__linux__/noble/latest"
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev \
+            libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev \
+            libtiff5-dev libjpeg-dev libgit2-dev
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -42,6 +53,7 @@ jobs:
 
       - name: Install dependencies
         run: |
+          options(repos = c(RSPM = Sys.getenv("RSPM")), Ncpus = 2L)
           install.packages(c("remotes", "rcmdcheck"))
           remotes::install_deps(dependencies = TRUE)
         shell: Rscript {0}

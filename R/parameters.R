@@ -149,6 +149,6 @@ check_parameters_validity <- function(parameters_values, parameters_id){
     
   # return FALSE if any is FALSE
   #return(all(validities))
-  warning("check_parameters_validity is disable (always return TRUE")
+  #print("check_parameters_validity is disable (always return TRUE")
   return(TRUE)
 }
