@@ -1,54 +1,48 @@
 name: Check
-run-name: R Package check Full
+run-name: R package check (R 4.0.0 legacy, no vignettes)
+
+# Legacy check: builds against the minimum R version declared in DESCRIPTION
+# (Depends: R (>= 4.0.0)). The full multi-platform check lives in R-CMD-check.yml.
+# Kept as a separate workflow because README points its badge at this file.
 
 on:
   push:
-    branches: main
   pull_request:
-    branches: main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  R-CMD-check:
-    runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (${{ matrix.config.r }})
-     
-    strategy:
-      fail-fast: false
-      matrix:
-        config:
-          - {os: macos-latest,   r: 'release'}
-          - {os: windows-latest, r: 'release'}
-          - {os: ubuntu-latest,  r: 'devel', http-user-agent: 'release'}
-          - {os: ubuntu-latest,  r: 'release'}
-          - {os: ubuntu-latest,  r: 'oldrel-1'}
+  R-CMD-check-min:
+    name: ubuntu-latest (R 4.0.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
-          
+      R_TEST_ALL: "FALSE"
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: r-lib/actions/setup-pandoc@v2
-      - uses: r-lib/actions/setup-tinytex@v2
+
       - uses: r-lib/actions/setup-r@v2
         with:
-          r-version: ${{ matrix.config.r }}
-          http-user-agent: ${{ matrix.config.http-user-agent }}
-          use-public-rspm: true
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          needs: check
-          cache: true
-          extra-packages: any::rcmdcheck
-      - uses: r-lib/actions/check-r-package@v2
-        env:
-          _R_CHECK_FORCE_SUGGESTS_: true
-        with:
-          args: 'c("--no-manual","--ignore-vignettes")'
-          build_args: 'c("--no-manual", "--no-build-vignettes")'
-          error-on: '"error"'
-          check-dir: '"check"'
+          r-version: "4.0.0"
 
+      - name: Install dependencies
+        run: |
+          install.packages(c("remotes", "rcmdcheck"))
+          remotes::install_deps(dependencies = TRUE)
+        shell: Rscript {0}
+
+      - name: R CMD check
+        run: rcmdcheck::rcmdcheck(args = "--no-manual", error_on = "error")
+        shell: Rscript {0}

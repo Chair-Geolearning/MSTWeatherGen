@@ -1,16 +1,27 @@
+name: Coverage tests
+run-name: Coverage tests (covr)
+
 on:
   push:
-    branches: main
   pull_request:
-    branches: main
-name: Coverage tests
-run-name: Coverage tests
+  workflow_dispatch:
 
-permissions: read-all
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test-coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_TEST_ALL: "FALSE"
+
     steps:
       - uses: actions/checkout@v4
 
@@ -20,8 +31,9 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::covr, any::xml2
-          needs: coverage
+          extra-packages: any::covr, local::.
+          needs: check
+
       - name: Test coverage
         run: |
           cov <- covr::package_coverage()

@@ -90,7 +90,7 @@ update_rho1_parameters <- function(par_all, names, rho1) {
   if (!is.matrix(rho1)) {
     stop("rho1 is not a matrix")
   }
-  if (any(diag(rho1) < 0)) {
+  if (length(names) > 1 && any(diag(rho1) < 0)) { #non univarie
     warning("rho1 contient des valeurs negatives avant nearPD : ",
             paste(as.numeric(rho1), collapse = ", "))
   }
@@ -99,7 +99,9 @@ update_rho1_parameters <- function(par_all, names, rho1) {
   # Seule contrainte physique : diagonale strictement positive (variance > 0)
   # Should never append
   rho1 <- clamp(rho1,-1,1)
-  diag(rho1) <- clamp(diag(rho1), .numeric_tolerance, 1)
+  # Do not work for univariate matrix 1x1diag do not work
+  #diag(rho1) <- clamp(diag(rho1), .numeric_tolerance, 1)
+  diag(rho1) <- pmax(diag(rho1), .numeric_tolerance)
   # To normalize diag to 1
   #S = diag(1/sqrt(diag(M)))
   #M = S%*%M%*%S

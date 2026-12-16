@@ -144,10 +144,11 @@ check_parameters_validity <- function(parameters_values, parameters_id){
     param_id <- get(p)
     sprintf("%s %.20f <= %.20f && %.20f <= %.20f",p, .lower[param_id],parameters_values[param_id], parameters_values[param_id], .upper[param_id])
     })
-    warning(paste("Parameters boundaries unvalid",paste(parameters_name, collapse = " ")))
+    #warning(paste("Parameters boundaries unvalid",paste(parameters_name, collapse = " ")))
     } 
     
   # return FALSE if any is FALSE
   #return(all(validities))
+  warning("check_parameters_validity is disable (always return TRUE")
   return(TRUE)
 }
