@@ -55,7 +55,5 @@ jobs:
         env:
           _R_CHECK_FORCE_SUGGESTS_: true
         with:
-          args: ''
-          build_args: ''
           error-on: '"error"'
           check-dir: '"check"'

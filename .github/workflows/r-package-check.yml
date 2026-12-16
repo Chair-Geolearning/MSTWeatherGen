@@ -1,5 +1,5 @@
 name: Check fast
-run-name: R package check (latest R, no vignettes)
+run-name: R package check Fast (latest R, no vignettes)
 
 # Fast check: single platform (Ubuntu), latest R release, no vignettes, no manual.
 # Goal is a quick pass/fail on every push. The complete matrix (macOS, Windows,
