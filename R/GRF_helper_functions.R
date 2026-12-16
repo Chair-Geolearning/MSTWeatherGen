@@ -291,7 +291,7 @@ init_space_par <- function(data, names, h, uh, max_it = 2000) {
     cl <- parallel::makeCluster(ncores)
     on.exit(parallel::stopCluster(cl), add = TRUE)
 
-    parallel::clusterExport(cl, c("loglik_spatial"), envir = environment())
+    parallel::clusterExport(cl, c("loglik_spatial",".optim_method"), envir = environment(parent.frame()))
     parent_seed <- .Random.seed
     
     #Loop on variables in name

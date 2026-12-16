@@ -26,7 +26,7 @@ The goal of this vignette is to test the estimation phase of MSTWeatherGen and e
 in GRF_helper_function which is an internal function.  
 Here is how to load the package internal function that is used.
 
-```{r load-package, message=FALSE, warning=FALSE}
+```{r load-package, message=FALSE, warning=FALSE, eval=FALSE}
 devtools::load_all()
 # Set the number of cores to use
 cores_nb <- setCores(1)
