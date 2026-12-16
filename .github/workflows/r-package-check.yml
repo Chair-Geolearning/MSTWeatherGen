@@ -1,8 +1,9 @@
-name: Check
-run-name: R package check (R 4.0.0 legacy, no vignettes)
+name: Check fast
+run-name: R package check (latest R, no vignettes)
 
-# Legacy check: builds against the minimum R version declared in DESCRIPTION
-# (Depends: R (>= 4.0.0)). The full multi-platform check lives in R-CMD-check.yml.
+# Fast check: single platform (Ubuntu), latest R release, no vignettes, no manual.
+# Goal is a quick pass/fail on every push. The complete matrix (macOS, Windows,
+# devel, oldrel-1, vignettes) lives in R-CMD-check.yml ("Check Full").
 # Kept as a separate workflow because README points its badge at this file.
 
 on:
@@ -18,46 +19,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  R-CMD-check-min:
-    name: ubuntu-24.04 (R 4.0.0)
-    # Pinned image on purpose: r-lib/setup-r resolves R 4.0.0 through r-hub, and
-    # no binary exists for ubuntu-latest (26.04 as of 2026). Bump only to an image
-    # that the r-hub API still serves for 4.0.0.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+  R-CMD-check:
+    name: ubuntu-latest (release, fast)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # Fast CI: heavy estimation tests are gated by R_TEST_ALL (see tests/testthat).
       R_TEST_ALL: "FALSE"
-      # R 4.0.0 predates current CRAN binaries on Noble; point at the Posit
-      # Package Manager binary repo built for this R version and distro.
-      RSPM: "https://packagemanager.posit.co/cran/__linux__/noble/latest"
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev \
-            libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev \
-            libtiff5-dev libjpeg-dev libgit2-dev
-
       - uses: r-lib/actions/setup-pandoc@v2
-
+      - uses: r-lib/actions/setup-tinytex@v2
       - uses: r-lib/actions/setup-r@v2
         with:
-          r-version: "4.0.0"
-
-      - name: Install dependencies
-        run: |
-          options(repos = c(RSPM = Sys.getenv("RSPM")), Ncpus = 2L)
-          install.packages(c("remotes", "rcmdcheck"))
-          remotes::install_deps(dependencies = TRUE)
-        shell: Rscript {0}
-
-      - name: R CMD check
-        run: rcmdcheck::rcmdcheck(args = "--no-manual", error_on = "error")
-        shell: Rscript {0}
+          r-version: "release"
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          needs: check
+          cache: true
+          extra-packages: any::rcmdcheck
+      - uses: r-lib/actions/check-r-package@v2
+        env:
+          _R_CHECK_FORCE_SUGGESTS_: true
+        with:
+          args: 'c("--no-manual","--ignore-vignettes")'
+          build_args: 'c("--no-manual","--no-build-vignettes")'
+          error-on: '"error"'
+          check-dir: '"check"'
