@@ -331,7 +331,11 @@ compute_rho2 <- function(parm, names, cr) {
   colnames(rho2) <- rownames(rho2) <- names
   
     # ite on pair variables existing in names
-  for(pair_indice in which( parm[which(parm$v1 == names)]$v2 == names) ) {
+  # Subset with drop = FALSE before comparing: `parm[which(parm$v1 == names)]`
+  # indexes columns when `which()` returns a single row, so `$v2` came back
+  # NULL in the univariate case and the loop silently never ran.
+  self_pairs <- parm[parm$v1 %in% names, , drop = FALSE]
+  for(pair_indice in which( self_pairs$v2 %in% names) ) {
     v1  <- parm[pair_indice, "v1"]
     v2  <- parm[pair_indice, "v2"]
     parameters_pair <- as.numeric(parm[pair_indice,-c(1,2)])
@@ -577,11 +581,7 @@ loglik <- function(par, parms, par_all, data, names, Vi, h, u, uh, cr) {
         }
       }, mc.cores = ncores, mc.set.seed = FALSE)
     }
-    # Print des paramètres aii et nuii testés
-    aii_names  <- paste(paste(names, names, sep="-"), "aii",  sep=":")
-    nuii_names <- paste(paste(names, names, sep="-"), "nuii", sep=":")
-    
-    
+     
     result <- -sum(unlist(ll))
 
     if (MONITOR) {write_loglik_monitoring(par, parms, names, result)}

@@ -99,13 +99,13 @@ update_rho1_parameters <- function(par_all, names, rho1) {
   # Seule contrainte physique : diagonale strictement positive (variance > 0)
   # Should never append
   rho1 <- clamp(rho1,-1,1)
-  diag(rho1) <- clamp(diag(rho1), 0, 1)
+  diag(rho1) <- clamp(diag(rho1), .numeric_tolerance, 1)
   # To normalize diag to 1
   #S = diag(1/sqrt(diag(M)))
   #M = S%*%M%*%S
     
   # Return a positif define matrix
-  rho1 <- Matrix::nearPD(rho1)$mat
+  rho1 <- as.matrix(Matrix::nearPD(rho1)$mat)
   
   colnames(rho1) <- rownames(rho1) <- names
   for (v1 in 1:length(names)) {
@@ -368,7 +368,7 @@ optimize_spatial_parameters <- function(par_all, data, names, Vi, uh, cr, max_it
   parms <- paste(pairs[1:length(names)], "aii", sep=":")
   
   cat("Spatial parameters optimization\n")
-  print(parms)
+  #print(parms)
   cat("Processing...")
   
   n_aii <- length(names)
@@ -456,7 +456,7 @@ optimize_spatiotemporal_parameters <- function(par_all, data, names, Vi, uh, cr,
   )
 
   cat("SpatioTemporal parameters optimization\n")
-  print(parms)
+  #print(parms)
   cat("Processing...")
 
   n_Ai     <- length(names)
@@ -540,7 +540,7 @@ optimize_temporal_parameters <- function(par_all, data, names, Vi, uh, cr, max_i
   )
 
   cat("Temporal parameters optimization\n")
-  print(parms)
+  #print(parms)
   cat("Processing...")
 
   print(parms)
