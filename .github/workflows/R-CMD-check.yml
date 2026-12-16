@@ -1,5 +1,5 @@
 name: Check Full
-run-name: R CMD check Full (${{ matrix.config.os }} / R ${{ matrix.config.r }})
+run-name: R CMD check Full (all platforms, devel/oldrel, vignettes)
 
 on:
   push:
