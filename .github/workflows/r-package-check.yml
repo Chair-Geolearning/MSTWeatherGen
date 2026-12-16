@@ -19,8 +19,11 @@ concurrency:
 
 jobs:
   R-CMD-check-min:
-    name: ubuntu-latest (R 4.0.0)
-    runs-on: ubuntu-latest
+    name: ubuntu-24.04 (R 4.0.0)
+    # Pinned image on purpose: r-lib/setup-r resolves R 4.0.0 through r-hub, and
+    # no binary exists for ubuntu-latest (26.04 as of 2026). Bump only to an image
+    # that the r-hub API still serves for 4.0.0.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     env:
