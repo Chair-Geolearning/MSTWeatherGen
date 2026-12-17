@@ -427,7 +427,7 @@ optimize_spatial_parameters <- function(par_all, data, names, Vi, uh, cr, max_it
     upper  = upper,
     data   = data, parms = parms, par_all = par_all,
     names = names, Vi = Vi, uh = uh, cr = cr,
-    control = list(maxit = max_it, trace = 0, parscale = parscale, ndeps = ndeps)
+    control = list(maxit = max_it, trace = 2, parscale = parscale, ndeps = ndeps)
   )$par
   
   cat("... done\n")
@@ -513,7 +513,7 @@ optimize_spatiotemporal_parameters <- function(par_all, data, names, Vi, uh, cr,
     upper  = upper,
     data   = data, parms = parms, par_all = par_all,
     names = names, Vi = Vi, uh = uh, cr = cr,
-    control = list(maxit = max_it, trace = 0, parscale = parscale, ndeps = ndeps)
+    control = list(maxit = max_it, trace = 2, parscale = parscale, ndeps = ndeps)
   )$par
   
   cat("... done\n")
@@ -606,7 +606,7 @@ optimize_temporal_parameters <- function(par_all, data, names, Vi, uh, cr, max_i
     upper  = upper,
     data   = data, parms = parms, par_all = par_all,
     names = names, Vi = Vi, uh = uh, cr = cr,
-    control = list(maxit = max_it, trace = 0, parscale = parscale, ndeps = ndeps)
+    control = list(maxit = max_it, trace = 2, parscale = parscale, ndeps = ndeps)
   )$par
   
   cat("... done\n")
@@ -1052,6 +1052,7 @@ estimate_gaussian_field_params <- function(data, wt, names, coordinates, use_euc
   ## Ici data et dates sont filtré par saison déjà, wt correspond au wt des ces données
   # For each weather type, estimate Gaussian field parameters
   for (k in 1:K) {
+    cat(paste0("## Weather Type ",k,"/",K,"\n"))
     wt_id <- which(wt == k)
     #wt_id <- wt_id[wt_id > tmax + 1] # ancien parfeu
 

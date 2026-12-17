@@ -68,6 +68,7 @@ MSTWeatherGen_Estim <- function(data, dates, by_season = TRUE, seasons, scale = 
   }
   # Perform the estimation for each season or for the entire year, based on 'by_season' flag
   swg <- lapply(seasons, function(season) {
+    cat("# Next Season\n")
     MSTWeatherGen_Estim_season(
       data = data, dates = dates, scale = scale, precipitation = precipitation,
       names = names, names_weather_types = names_weather_types,
