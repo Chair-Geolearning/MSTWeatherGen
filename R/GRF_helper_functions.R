@@ -568,8 +568,8 @@ optimize_temporal_parameters <- function(par_all, data, names, Vi, uh, cr, max_i
   #print(parms)
   cat("Processing...")
 
-  print(parms)
-  print(par_all[parms])
+  #print(parms)
+  #print(par_all[parms])
 
 
   n_r1ii   <- length(names)
