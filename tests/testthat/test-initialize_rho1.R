@@ -5,7 +5,6 @@ library(testthat)
 data("data", package = "MSTWeatherGen")
 data("coordinates", package = "MSTWeatherGen")
 names <- c("Precipitation", "Wind", "Temp_max")
-dates <- seq(as.Date("2018-01-01"), as.Date("2021-12-31"), by = "day")
 
 wt_id <- 2:100
 
@@ -14,7 +13,6 @@ wt_id <- 2:100
 dist_matrix <- spatial_distance_matrix(coordinates)
 cov_spatial <- process_spatial_covariance(
   data,
-  dates,
   dist_matrix,
   wt_id,
   names

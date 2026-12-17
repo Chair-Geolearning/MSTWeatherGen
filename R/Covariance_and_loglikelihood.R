@@ -745,6 +745,7 @@ spatial_tail_covariance <- function(data, wt_id, dist_matrix, dist_threshold) {
   id_dates_at_lag0_wt <- cbind(wt_id, wt_id)
   # pair id coordinates avec distance d
   # reduce time using upper part of the matrix (estimation of cov)
+  # and do not calcul cov two times s,s' and s',s
   #idx <- which(upper.tri(dist_matrix) & dist_matrix >= dist_threshold, arr.ind=TRUE)
   idx <- which(dist_matrix >= dist_threshold, arr.ind=TRUE)
   # toutes les dates du wt dans le lag 0 X coordinates pair id dans d

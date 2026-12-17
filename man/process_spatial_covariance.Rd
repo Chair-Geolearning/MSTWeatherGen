@@ -4,18 +4,28 @@
 \alias{process_spatial_covariance}
 \title{Process spatial empirical covariance}
 \usage{
-process_spatial_covariance(data, dates, dist_matrix, wt_id, names)
+process_spatial_covariance(
+  data,
+  dist_matrix,
+  wt_id,
+  names,
+  use_euclidean = TRUE
+)
 }
 \arguments{
 \item{data}{3D array representing time, location, and variable dimensions of the spatio-temporal data.}
 
-\item{dates}{vector of dates}
-
-\item{dist_matrix}{a matrix of distances between points}
+\item{dist_matrix}{a matrix of distances between points, as returned by
+\code{spatial_distance_matrix()}}
 
 \item{wt_id}{weather type index in data and dates}
 
 \item{names}{variables names}
+
+\item{use_euclidean}{logical, must match the \code{use_euclidean} of the
+\code{spatial_distance_matrix()} call that produced \code{dist_matrix}:
+\code{TRUE} (default) distances are Euclidean, \code{FALSE} they are
+great-circle kilometres.}
 }
 \value{
 a data.frame with lagtime (u); dist (h); cov (covariance), v (variable pair), v1 and v2 names
@@ -24,9 +34,21 @@ a data.frame with lagtime (u); dist (h); cov (covariance), v (variable pair), v1
 Process empirical spatial coviariance for distant sites.
 }
 \details{
+The limit of Eq. 8 (h -> infinity, u -> 0) is replaced by the empirical
+covariance between sites whose distance exceeds a threshold. That threshold
+is the two-thirds rank of the distance grid: distances are kept at the
+resolution of their unit -- \code{floor}ed for great-circle distances in km
+(\code{use_euclidean = FALSE}), unrounded for Euclidean distances, whose
+arbitrary units can span less than a single km once the data are projected.
+Two thirds of the distance levels lie below the threshold, so the retained
+pairs are the far tail of the distance distribution.
+
 \deqn{
  \lim_{u\to 0, {\bf h}\to \infty} C_{ij}\left({\bf h},u \right)=
  \widehat{Cov}_{[\forall {\bf s},{\bf s'}|d({\bf s},{\bf s'})>\frac{2}{3}d_{max},\forall t \in X_k]}\left( Z_i({\bf s},t),Z_j({\bf s'},t)\right)
 }
+}
+\seealso{
+\code{\link{initialize_rho1}}
 }
 \keyword{internal}

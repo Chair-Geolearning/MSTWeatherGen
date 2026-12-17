@@ -168,26 +168,45 @@ initialize_rho1 <- function(cov_spatial, names) {
 #' @description
 #' Process empirical spatial coviariance for distant sites.
 #' @details
-#' 
+#' The limit of Eq. 8 (h -> infinity, u -> 0) is replaced by the empirical
+#' covariance between sites whose distance exceeds a threshold. That threshold
+#' is the two-thirds rank of the distance grid: distances are kept at the
+#' resolution of their unit -- \code{floor}ed for great-circle distances in km
+#' (\code{use_euclidean = FALSE}), unrounded for Euclidean distances, whose
+#' arbitrary units can span less than a single km once the data are projected.
+#' Two thirds of the distance levels lie below the threshold, so the retained
+#' pairs are the far tail of the distance distribution.
+#'
 #' \deqn{
 #'  \lim_{u\to 0, {\bf h}\to \infty} C_{ij}\left({\bf h},u \right)=
 #'  \widehat{Cov}_{[\forall {\bf s},{\bf s'}|d({\bf s},{\bf s'})>\frac{2}{3}d_{max},\forall t \in X_k]}\left( Z_i({\bf s},t),Z_j({\bf s'},t)\right)
 #' }
+#'
+#' @seealso \code{\link{initialize_rho1}}
 #' @param data 3D array representing time, location, and variable dimensions of the spatio-temporal data.
-#' @param dates vector of dates
-#' @param dist_matrix a matrix of distances between points
+#' @param dist_matrix a matrix of distances between points, as returned by
+#'   \code{spatial_distance_matrix()}
 #' @param wt_id weather type index in data and dates
 #' @param names variables names
+#' @param use_euclidean logical, must match the \code{use_euclidean} of the
+#'   \code{spatial_distance_matrix()} call that produced \code{dist_matrix}:
+#'   \code{TRUE} (default) distances are Euclidean, \code{FALSE} they are
+#'   great-circle kilometres.
 #' @return a data.frame with lagtime (u); dist (h); cov (covariance), v (variable pair), v1 and v2 names
 #' @keywords internal
-process_spatial_covariance <- function(data, dates, dist_matrix, wt_id, names){
+process_spatial_covariance <- function(data, dist_matrix, wt_id, names, use_euclidean = TRUE){
   ep <- generate_variable_index_pairs(names)
 
-  #dist <- sort(unique(c(floor(dist_matrix)))) # rm floor for euclidean metrics
-  dist <- sort(unique(c(floor(dist_matrix))))
+  # Distance grid driving the threshold. Great-circle distances are in km, so
+  # rounding to the km keeps a manageable grid; Euclidean distances are unit-free
+  # and can all fall inside a single km, so flooring them would collapse the grid.
+  dist <- if (use_euclidean) dist_matrix else floor(dist_matrix)
+  dist <- sort(unique(as.vector(dist)))
   dist <- dist[dist > 0]
-  # do not take the farest distance but the 2/3 distance
-  start_at_dist <- dist[round(length(dist) / 1.5)]
+  # Two thirds of the distance levels are below this threshold, so the
+  # pairs retained (d >= start_at_dist) are the far tail of the distance
+  # distribution: a discrete stand-in for h -> infinity in the limit of Eq. 8.
+  start_at_dist <- dist[round(2 * length(dist) / 3)]
   
 
   ## space cov
@@ -711,7 +730,8 @@ estimation_gf <- function(data, wt_id, max_it, dates, tmax, names,
   par_s[2, ] <- nu_init
   
   ## cov_spatial ici pour le moment avec données du wt
-  cov_spatial <- process_spatial_covariance(data, dates, dist_matrix, wt_id, names)
+  cov_spatial <- process_spatial_covariance(data, dist_matrix, wt_id, names,
+                                           use_euclidean = use_euclidean)
   ## rho1 init
   rho1_init <- initialize_rho1(cov_spatial, names)
   

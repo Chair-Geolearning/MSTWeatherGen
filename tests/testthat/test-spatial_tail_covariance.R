@@ -16,8 +16,11 @@ dst <- sapply(1:nrow(coordinates), function(i) {
     geosphere::distHaversine(coordinates[i, ], coordinates[j, ]) / 1000
   })
 })
-dist <- sort(unique(c(floor(dst))))
-start_at_dist <- dist[round(length(dist) / 1.5)]
+# threshold = two-thirds rank of the kilometre grid, as selected by
+# process_spatial_covariance() for great-circle distances
+dist <- sort(unique(as.vector(floor(dst))))
+dist <- dist[dist > 0]
+start_at_dist <- dist[round(2 * length(dist) / 3)]
 
 # --- Tests ---
 
