@@ -8,7 +8,7 @@ names <- c("Precipitation", "Wind", "Temp_max")
 # Parameters
 par_s <- do.call(cbind, par_s)
 rho1_init <- initialize_rho1(ax_file, names)
-parm <- create_df_param(initialize_par_all(names, par_s, rho1_init, cr), names)
+parm <- create_df_param(initialize_par_all(names, par_s, rho1_init), names)
 
 
 cr <- sapply(names, function(v1) {

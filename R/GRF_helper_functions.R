@@ -6,17 +6,41 @@
 #' This function implements the methods described in Section 3.3 of the article
 #' *Stochastic Environmental Research and Risk Assessment, 2025* (DOI: 10.1007/s00477-024-02897-8).
 #'
+#' @details
+#' `par_all` holds one entry per parameter, named `<v1>-<v2>:<param>` for pair
+#' parameters and `<v>:<param>` for per-variable ones. It contains:
+#' * the shared Gneiting parameters `a`, `b`, `c`, `d`, `e`, set to `.init`;
+#' * per variable `v`: `Ai`, `r1ii` (temporal decay) and `r2ii` (space-time
+#'   decay), from `.init`;
+#' * per self-pair `v-v`: `aii`, `nuii` taken from `par_s` (Matérn range and
+#'   smoothness as initialised by `init_space_par()`), `rho2ij = 1`, and
+#'   `rho1ij` from the `rho1` matrix;
+#' * per cross-pair `v1-v2`: `rho1ij` from the `rho1` matrix and a provisional
+#'   `rho2ij = 0.1`.
+#'
+#' `rho2ij` is **not** meant to be carried by `par_all`: it is always derived
+#' from the current parameters and the empirical correlation `cr` by
+#' `compute_rho2()` (Eq. 8/10) wherever it is needed. The provisional values
+#' above are therefore only placeholders: they are never validated here, and
+#' whether `(cr, rho1)` form a consistent starting point is only
+#' reflected in the value of `loglik()` at the initial point.
+#'
+#' The default values below are read from the `.init` vector (see
+#' `parameters.R`), not from the bounds that `set_spatial_bounds()` rewrites in
+#' the package namespace, so the returned initial point does not depend on the
+#' optimisation state of the session.
+#'
 #' @param names Vector of variable names involved in the model.
 #' @param par_s Initial scaling parameters for the covariance function aii and nuii.
 #' @param rho1 a matrix of covariance.
-#' @param cr Initial correlation matrix used for rho2 computation.
 #'
 #' @return Updated `par_all` vector with all model parameters, including default and specified values.
 #'
+#' @seealso [`compute_rho2()`], [`update_rho1_parameters()`], [`create_df_param()`]
 #' @keywords internal
 #' @importFrom stats setNames
 #' @noRd
-initialize_par_all <- function(names, par_s, rho1, cr) {
+initialize_par_all <- function(names, par_s, rho1) {
   
   Vi <- generate_variable_index_pairs(names)
   pairs <- paste(Vi[, 1], Vi[, 2], sep = "-")
@@ -50,23 +74,7 @@ initialize_par_all <- function(names, par_s, rho1, cr) {
     
   # Update rho1 parameters based on covariance information
   par_all <- update_rho1_parameters(par_all, names, rho1)
-  
-  ## TODO REvoir toute cette partie 
-  #  necessité du DF pour compute rho2 ?
-  parm <- create_df_param(par_all, names)
-  rho2 <- try(compute_rho2(parm, names, cr), silent = T)
-  # A rechecker sur le try de cholesky car on fait nearPD dans rho2
-  #ch <- try(chol(rho2), silent = T)
-  # TO-RECHECK : Ne doit pas arriver mettre un warning et set des valeurs par defaut si necessaire
-  if (is.character(rho2)) {
-    print("RHO2ij pas bon !?")
-    #par_s <- matrix(rep(1, length(names)^2), ncol = length(names), nrow = length(names))
-    par_all[paste(pairs[1:length(names)], "aii", sep = ":")] <- 1
-    par_all[paste(pairs[1:length(names)], "nuii", sep = ":")] <- 1
-    # Utile ou pas ?? a rechecker!
-    par_all <- update_rho1_parameters(par_all, names, rho1)
-  }
-  
+
   return(par_all)
 }
 
@@ -245,10 +253,6 @@ process_spatial_covariance <- function(data, dist_matrix, wt_id, names, use_eucl
 #' @return a matrix of correlation
 #' @keywords internal
 process_empirical_correlation <- function(data, names){
-  # Both callers subset `data` before handing it over (one variable, one
-  # weather type), and `data[, , v]` drops the variable dimension in the
-  # univariate case. Subsetting with `drop = FALSE` keeps a 3-D array so the
-  # indexing below works for any number of variables.
   data <- data[, , names, drop = FALSE]
   # Pearson correlation coefficient at spatial distance h=0 and temporal lag u=0, averaged over space.
   # Empirical estimator of the pointwise correlation (0,0) on the empirical Z (latent field);
@@ -736,12 +740,10 @@ estimation_gf <- function(data, wt_id, max_it, dates, tmax, names,
   rho1_init <- initialize_rho1(cov_spatial, names)
   
   ## CR ici avec les données du wt (C(0,0))
-  # drop = FALSE: the variable dimension is otherwise dropped when `names`
-  # holds a single variable, which process_empirical_correlation() needs.
   cr = process_empirical_correlation(data[wt_id, , , drop = FALSE], names)
 
   # Check and initialize par_all
-  par_all <- initialize_par_all(names, par_s, rho1_init, cr)
+  par_all <- initialize_par_all(names, par_s, rho1_init)
   
   # ← ICI — loglik initiale
   parms_all <- names(par_all)

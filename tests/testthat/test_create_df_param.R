@@ -13,8 +13,7 @@ par_s_mat <- do.call(cbind, par_s)
 par_all_TEST <- initialize_par_all(
   names = names,
   par_s = par_s_mat,
-  rho1 = initialize_rho1(ax_file, names),
-  cr = cr
+  rho1 = initialize_rho1(ax_file, names)
 )
 
 # ------------ TESTS --------------

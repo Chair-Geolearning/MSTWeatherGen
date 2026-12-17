@@ -33,8 +33,7 @@ cr <- sapply(names, function(v1) {
 par_all_TEST <- initialize_par_all(
   names = names,
   par_s = par_s,
-  rho1 = initialize_rho1(ax, names),
-  cr = cr
+  rho1 = initialize_rho1(ax, names)
 )
 par_all_TEST_updated <- update_rho1_parameters(par_all_TEST, names, extract_rho1(create_df_param(par_all_TEST, names), names))
 parm <- create_df_param(par_all_TEST_updated, names)

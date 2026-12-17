@@ -22,8 +22,7 @@ par_s_mat <- do.call(cbind, par_s)
 par_all <- initialize_par_all(
   names = names,
   par_s = par_s_mat,
-  rho1 = initialize_rho1(ax_file, names),
-  cr = cr
+  rho1 = initialize_rho1(ax_file, names)
 )
 
 Vi <- Vi
@@ -128,7 +127,7 @@ ep <- generate_variable_index_pairs(names)
 pairs <- paste(ep[,1],ep[,2], sep = "-")'
 
 # Check and initialize par_all if missing
-# par_all <- initialize_par_all(names, par_s, initialize_rho1(ax, names), cr = cr)
+# par_all <- initialize_par_all(names, par_s, initialize_rho1(ax, names))
 # saveRDS(par_all,'par_all.rds')
 # saveRDS(Vi,'Vi.rds')
 # saveRDS(uh,'uh.rds')
