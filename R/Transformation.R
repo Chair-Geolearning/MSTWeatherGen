@@ -414,20 +414,23 @@ transformations <- function(data, wt, names, coordinates, lmbd) {
         # Retrieve the lambda transformation parameters for the current combination
         m <- lmbd[[k]][[which(names == v)]][[j]]
         # Check if the second coefficient of the fit is NA; find an alternative if necessary
-        i <- 1
-        while (is.na(m$fit$coef[2])) {
-          # Find an index of a location with a valid second coefficient
+        if (is.na(m$fit$coef[2])) {
+          # Find the closest location (by euclidean distance) with a valid second coefficient
           valid_indices <- which(!sapply(1:ns, function(x) is.na(lmbd[[k]][[which(names == v)]][[x]]$fit$coef[2])))
-          valid_indices <- order(apply(coordinates[valid_indices, ], 1, function(point) {
-            sqrt(sum((point - coordinates[j, ])^2))
-          }))
           if (length(valid_indices) > 0) {
-            # Use the first valid transformation parameters found
-            m$fit <- lmbd[[k]][[which(names == v)]][[valid_indices[i]]]$fit
+            # Use the valid transformation parameters of the nearest location
+            nearest <- valid_indices[which.min(apply(coordinates[valid_indices, , drop = FALSE], 1, function(point) {
+              sqrt(sum((point - coordinates[j, ])^2))
+            }))]
+            # Use the whole transformation object (x, x.t and fit) of the
+            # neighbour: only `fit` is used for out-of-range extrapolation,
+            # while in-range values are interpolated from `x`/`x.t`.
+            m <- lmbd[[k]][[which(names == v)]][[nearest]]
           } else {
-            next # Skip if no valid transformation parameters are found
+            # No valid transformation parameters anywhere: leave the data for this
+            # location untransformed
+            next # move to the next location
           }
-          i <- i + 1
         }
 
         # Apply the transformation to the data
