@@ -13,7 +13,11 @@ loglik_spatial(par, data, h, uh, v)
 
 \item{h}{Vector of spatial distances between observations, used in the covariance function.}
 
-\item{uh}{Matrix specifying indices for pairing spatial observations for which the log-likelihood is calculated.}
+\item{uh}{Matrix specifying indices for pairing spatial observations for which the log-likelihood is calculated.
+It must have at least 8 columns: the first 6 hold the lag, the distance and
+the two index pairs; columns 7 and 8 hold the truncation thresholds of the
+two paired observations, filled by `estimation_gf()` from `threshold_precip`.
+`-Inf` is accepted and replaced by the 0.99 quantile (-2.58); `NA` is an error.}
 
 \item{v}{Index of the variable within `data` for which the log-likelihood is computed.}
 }
