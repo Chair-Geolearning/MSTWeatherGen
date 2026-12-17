@@ -14,13 +14,30 @@ Matern(h, r, v)
 \item{v}{Scalar smoothness parameter of the Matern function, controlling the smoothness of the resulting field.}
 }
 \value{
-Numeric vector representing the covariance values calculated using the Matern function for the distances in `h`.
+Numeric vector representing the covariance values calculated using the Matern function for the distances in \code{h}.
+
+#' @seealso \code{\link{Gneiting}}, \code{\link{full_spatio_temporal_cov}},
+\code{\link{compute_rho2}}
 }
 \description{
-Calculates the Matern covariance function for a given vector of distances. This function is intended for internal use within the package to compute spatial covariances with the Matern model. It is not exported for end-user interaction.
+Computes the Matérn covariance function for a vector of distances, with
+range parameter \eqn{r} and smoothness parameter \eqn{\nu}. This is the
+spatial kernel \eqn{C_\mathcal{M}} used inside the Gneiting space-time
+covariance (\code{\link{Gneiting}}, \code{\link{full_spatio_temporal_cov}}).
 }
 \details{
-This function implements the methods described in Sections 2.4 in Equations 8 and 9 of the article
+This function implements the methods described in Sections 2.4 in Equation 9 of the article
 \strong{Stochastic Environmental Research and Risk Assessment, 2025} (DOI: 10.1007/s00477-024-02897-8).
+
+\deqn{
+  C_\mathcal{M}(h; r, \nu) = \frac{2^{1-\nu}}{\Gamma(\nu)}
+  \left(r h\right)^{\nu} K_{\nu}\!\left(r h\right),
+  \qquad \nu > 0,\ r > 0,
+}
+
+where \eqn{K_{\nu}} is the modified Bessel function of the second kind and
+\eqn{\Gamma} the gamma function. The model is valid in any spatial
+dimension, normalised so that \eqn{C_\mathcal{M}(0; r, \nu) = 1}, and
+corresponds to a correlation function.
 }
 \keyword{internal}

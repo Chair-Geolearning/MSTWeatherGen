@@ -1,75 +1,22 @@
 ---
 name: "Feature Request"
-about: "Proposer une nouvelle fonctionnalité ou amélioration"
-title: "Draft : [Titre de la fonctionnalité]"
+about: "Proposer une fonctionnalité ou amélioration"
+title: "feat: "
 labels: ["enhancement"]
-assignees: []
 ---
 
-### Description de la fonctionnalité
+**Besoin** : quel problème cela résout-il ? Pour qui ?
 
--   **Objectif / But de cette fonctionnalité :**
+**Proposition** : API visée (signature / entrées / sorties), fichiers concernés.
 
--   **Fichier(s) et/ou fonction(s) concerné(s) :**
+**Critères d'acceptation** :
+- [ ] ...
+- [ ] ...
 
-    ## **Contexte (pourquoi cette fonctionnalité est-elle nécessaire ?) :**
+**Alternatives envisagées / ressources** :
 
-### Comportement attendu
-
--   **Décrire ce que la fonctionnalité doit accomplir (comportement, entrées/sorties) :**
-
--   **Résultat attendu pour l'utilisateur ou le package :**
-
--   **Exemple de code d’utilisation (si applicable) :**  
-
-### Ressources disponibles  
+<details>
+<summary>Optionnel : cas particuliers, perf, dépendances, impact sur l'API existante</summary>
 
 
-
-------------------------------------------------------------------------
-
-### Cas d'utilisation / Scénarios
-
--   **Exemple d'utilisation :**  
-
-    1.  Étape 1\
-    2.  Étape 2\
-
--   **Variantes ou cas particuliers:**  
-
--   **Exemples concrets (si possible)**  
-
--   **Comment tester cette fonctionnalité ?**  
-
-------------------------------------------------------------------------
-
-### Contraintes ou considérations techniques
-
--   **Performance attendue (temps d’exécution, mémoire, etc.):**  
-
--   **Compatibilité / environnement cible (versions de R, OS, environnements d'exécution) :**  
-
--   **Dépendances supplémentaires nécessaires :**  
-
--   **Impact sur le code existant (modifications, refactoring) :**  
-
-------------------------------------------------------------------------
-
-### Informations supplémentaires
-
--   Si nécessaire.  
-
-> Logs, données ou tout autre détail pertinant.
-
-## Organisation
-
--   
-  - [ ] Est-ce qu’il y a un besoin de découper la feature/issue en sous-issues ?  
-  - [ ] Est-ce qu’il y a besoin de planifier la mise en œuvre ?  
-  - [ ] Est-ce qu’il y a besoin de se former ou de se renseigner pour implémenter la fonctionnalité ?  
-    - Si oui, identifier les ressources pédagogiques nécessaires.
-  - [ ] Est-ce qu’il faut modifier ou supprimer des fonctions existantes ?  
-    - Si oui, préciser les modifications nécessaires.
-  - [ ] Est-ce qu’il faut ajouter de nouvelles fonctions au package ?  
-    - Si oui, préciser les signatures de ces fonctions.
-------------------------------------------------------------------------
+</details>

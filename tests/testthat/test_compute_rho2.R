@@ -4,13 +4,11 @@ library(testthat)
 data("data", package = "MSTWeatherGen")
 data("coordinates", package = "MSTWeatherGen")
 names <- c("Precipitation", "Wind", "Temp_max")
-ep <- generate_variable_index_pairs(names)
 
 # Parameters
 par_s <- do.call(cbind, par_s)
-variable <- "Wind"
-pairs <- c("Wind-Wind", "Wind-Temp", "Temp-Temp")
-parm <- param(par_all_TEST.rds, names)
+rho1_init <- initialize_rho1(ax_file, names)
+parm <- create_df_param(initialize_par_all(names, par_s, rho1_init), names)
 
 
 cr <- sapply(names, function(v1) {

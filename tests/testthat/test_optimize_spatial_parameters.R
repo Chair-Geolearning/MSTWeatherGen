@@ -16,11 +16,18 @@ seasons <- list(
 )
 s1 <- list(min_day = 1, max_day = 29, min_month = 12, max_month = 2)
 
-par_all <- par_all
+# par_all is rebuilt from initialize_par_all() so it follows the current
+# parameter naming (the saved par_all.rds fixture predates the a1/Bi/... rename).
+par_s_mat <- do.call(cbind, par_s)
+par_all <- initialize_par_all(
+  names = names,
+  par_s = par_s_mat,
+  rho1 = initialize_rho1(ax_file, names)
+)
+
 Vi <- Vi
 uh <- uh
 cr <- cr
-ep <- ep
 max_it <- 50
 
 # TO reproduce results
@@ -120,32 +127,31 @@ ep <- generate_variable_index_pairs(names)
 pairs <- paste(ep[,1],ep[,2], sep = "-")'
 
 # Check and initialize par_all if missing
-# par_all <- initialize_par_all_if_missing(par_all, names, pairs, par_s, ax, cr = cr)
+# par_all <- initialize_par_all(names, par_s, initialize_rho1(ax, names))
 # saveRDS(par_all,'par_all.rds')
 # saveRDS(Vi,'Vi.rds')
 # saveRDS(uh,'uh.rds')
 # saveRDS(cr,'cr.rds')
-# saveRDS(ep,'ep.rds')
 
 
 skip_on_cran()
 skip_on_ci()
 # 0.
 test_that("The function returns something non null", {
-  result <- optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it, ep)
+  result <- optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it)
   expect_true(!is.null(result))
 })
 
 # 1.
 test_that("The optimization works", {
   expect_no_error(
-    optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it, ep)
+    optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it)
   )
 })
 
 # 2.
 test_that("The functions returns a vector", {
-  result <- optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it, ep)
+  result <- optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it)
 
   expect_true(is.vector(result))
 })
@@ -157,7 +163,7 @@ test_that("optimize_spatial_parameters is reproducible with fixed seed", {
 
   results <- lapply(1:n_replications, function(i) {
     set.seed(seed_value)
-    optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it, ep)
+    optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it)
   })
 
   reference_result <- results[[1]]
@@ -176,7 +182,7 @@ test_that("optimize_spatial_parameters is reproducible with another seed", {
 
   results <- lapply(1:n_replications, function(i) {
     set.seed(seed_value)
-    optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it, ep)
+    optimize_spatial_parameters(par_all, data, names, Vi, uh[uh[, 1] == 0, ], cr, max_it)
   })
 
   reference_result <- results[[1]]
