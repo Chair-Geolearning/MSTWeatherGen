@@ -94,7 +94,7 @@ SimulateParsimNS = function(L, ns, nt, p, params, spatial_coordinates, SpectralD
     
     Wl  = matrix(Sig1 %*% rnorm(nt * p), nrow = nt, ncol = p, byrow = F)
     
-    Xil   = SimulateXi(1)         
+    Xil   = SimulateXi(1, shape = xi_shape, rate = xi_rate)         
     Vl    = rnorm(d)   
     phil  = runif(1, 0, 2*pi)      
     Al    = rnorm(p)    
@@ -103,7 +103,7 @@ SimulateParsimNS = function(L, ns, nt, p, params, spatial_coordinates, SpectralD
     temp_Wl   = (1 / sqrt(2)) * t_Vl_Vl * Wl 
     omegal    = sqrt(2 * Xil) * Vl   
     
-    pdfXi_Xil = pdfXi(Xil)
+    pdfXi_Xil = pdfXi(Xil, shape = xi_shape, rate = xi_rate)
     x = sqrt(2) * Vl
     pdfi      = GaussianSpectralDensity(x, Sigma =  diag(d)) 
     
@@ -190,16 +190,19 @@ SimulateParsimNS = function(L, ns, nt, p, params, spatial_coordinates, SpectralD
 ############################# For temporal simulations #################
 
 TemporalSim = function(nt, r_t, rho) {
-  p = length(r_t)
-  W = array(0, dim = c(nt, p))
-  rt_ij  = sqrt(0.5 * outer(r_t^2, r_t^2, '+'))
-  w      = sqrt(outer(r_t, r_t, '*')) / rt_ij
-  beta   = rho * w
-  for (k in seq_len(p)) {
-    Cov = exp(-r_t[k] * abs(outer(seq_len(nt), seq_len(nt), '-')))
-    W[, k] = t(chol(Cov)) %*% rnorm(nt)
+  # Simule exactement C_ij(u) = beta_ij * exp(-r_ij |u|),
+  #   r_ij^2 = (r_ii^2 + r_jj^2) / 2,  beta_ij = rho_ij * sqrt(r_ii r_jj) / r_ij
+  # rho : matrice de covariance p x p. Renvoie une matrice nt x p.
+  p     = length(r_t)
+  rt_ij = sqrt(0.5 * outer(r_t^2, r_t^2, '+'))               # r_ij
+  beta  = rho * sqrt(outer(r_t, r_t, '*')) / rt_ij           # beta_ij
+  U     = abs(outer(seq_len(nt), seq_len(nt), '-'))          # |t - t'|
+  K     = matrix(0, nt * p, nt * p)                          # covariance complète
+  for (i in seq_len(p)) for (j in seq_len(p)) {
+    K[(i - 1) * nt + seq_len(nt), (j - 1) * nt + seq_len(nt)] = beta[i, j] * exp(-rt_ij[i, j] * U)
   }
-  W %*% chol(beta)
+  Lk = t(chol(K + diag(1e-10, nt * p)))                      # K = Lk %*% t(Lk)
+  matrix(Lk %*% stats::rnorm(nt * p), nrow = nt, ncol = p)
 }
 
 
