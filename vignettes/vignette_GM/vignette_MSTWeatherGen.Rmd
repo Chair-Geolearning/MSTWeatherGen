@@ -1,0 +1,223 @@
+---
+title: "Estimating MSTWeatherGen from a Z1 simulation"
+description: "Simulate a multivariate Gneiting–Matérn field and check its empirical covariance against the model"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Estimating MSTWeatherGen from a Z1 simulation}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+editor_options:
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+## Introduction
+
+On simule un champ gaussien multivarié de Gneiting–Matérn (Bourotte et al., 2016)
+et on vérifie que sa covariance empirique retombe sur la covariance théorique :
+
+$$C_{ij}(h,u) = \sigma_{ij}\, c_{ij}\, \psi(u)^{-1}\, M_{\nu_{ij}}\!\left(\frac{\kappa_{ij}\,\lVert h\rVert}{\psi(u)^{1/2}}\right),
+\qquad \psi(u) = 1 + a\,|u|^{\alpha}$$
+
+($\beta = 1$, $\delta = 0$, $d = 2$).
+
+```{r load-package, message=FALSE, warning=FALSE}
+# Sans le package : NSMuST.R puis fonctions_vignette.R (l'ordre compte,
+# fonctions_vignette.R remplace SimulateXi / pdfXi de NSMuST.R).
+# Avec le package : devtools::load_all() puis source("fonctions_vignette.R").
+source("/home/aboualam/MSTWeatherGen/vignettes/vignette_GM/NSMuST.R")
+source("/home/aboualam/MSTWeatherGen/vignettes/vignette_GM/fonctions_vignette.R")
+cores_nb <- setCores(1)
+```
+
+## Parameters
+
+```{r parameters, message=FALSE, warning=FALSE}
+# Define spatial and temporal resolutions
+spatial_resolution  = 0.4
+temporal_resolution = 1 # nb of day
+
+# Generate spatial grid for simulation
+s1_seq = seq(0, 10, by = spatial_resolution)
+s2_seq = seq(0, 8, by = spatial_resolution)
+grid_spatial = expand.grid(s1 = s1_seq, s2 = s2_seq)
+spatial_coordinates = as.matrix(grid_spatial)
+
+# Define temporal sequence 40 days
+t_seq = seq(1, 40, by = temporal_resolution)
+
+wt_id = seq_along(t_seq)
+tmax  = 3
+dates = seq(as.Date('2018-01-01'), by = 'day', length.out = length(t_seq))
+
+coordinates = as.data.frame(spatial_coordinates)
+names(coordinates) = c('longitude', 'latitude')
+
+# ══════════════════════════════════════════════════════════════════════════════
+# PARAMÈTRES (modifiables ici)
+# ══════════════════════════════════════════════════════════════════════════════
+rs         <- c(0.2, 0.5, 1.0)     # kappa_i  (= aii dans Gneiting)
+nu         <- c(0.5, 1.0, 2.0)     # nu_i     (= nuii)
+A_params   <- c(0.0, 0.0, 0.0)     # Ai : non-séparabilité mise à zéro
+rho_cross  <- 0.7                  # sigma_ij : corrélation croisée visée
+a          <- 1/2                  # psi(u) = 1 + a |u|^alpha
+alpha      <- 1
+delta      <- 0
+L          <- 5000                 # nombre d'ondes
+
+names = c('v1', 'v2', 'v3')
+p     = length(names)
+
+# Matrice de covariance visée entre variables
+Sigma_target <- matrix(rho_cross, p, p); diag(Sigma_target) <- 1
+
+# Loi de tirage de Xi : InvGamma(1, rate = xi_rate) avec xi_rate < min(kappa^2)/2,
+# sinon la pondération spec/pdf a une variance infinie (simulation biaisée).
+xi_rate <- min(rs)^2 / 4
+```
+
+## Generate Z
+
+```{r generate-z}
+generate_Z <- function(t_seq, spatial_coordinates, L = 3000) {
+  ns = nrow(spatial_coordinates)
+  nt = length(t_seq)
+
+  # Matérn parameters per variable
+  SpectralPars = lapply(seq_len(p), function(k) {
+    k <- k
+    function(t_val, s_coord) list(nu = nu[k], r = rs[k])
+  })
+
+  # SimulateParsimNS produit la covariance Sigma_fun %*% t(Sigma_fun) :
+  # on lui passe donc la racine de Cholesky de Sigma_target.
+  Sigma_root = t(chol(Sigma_target))
+  Sigma_fun  = function(t_val, s_coord) Sigma_root
+
+  # Isotropic case
+  anisotropies = rep(list(function(t_val, s_coord) diag(2)), p)
+
+  params = list(
+    p = p, nt = nt, t = t_seq,
+    A = A_params,
+    a = a, alpha = alpha, delta = delta,
+    anisotropies = anisotropies,
+    SpectralPars = SpectralPars,
+    Sigma_fun    = Sigma_fun,
+    rs = rs, nu = nu)
+
+  Z = SimulateParsimNS(
+    L = L, ns = ns, nt = nt, p = p,
+    params = params,
+    spatial_coordinates = spatial_coordinates,
+    SpectralDensity = MaternSpectralDensity3D,
+    parallelize = FALSE, batch_size = 100, n_cores = 4)
+
+  dimnames(Z)[[3]] <- names
+  # Pas de standardisation : la variance vaut déjà sigma_ii = 1 par construction,
+  # et recentrer sur la moyenne empirique biaise la covariance vers le bas.
+  return(Z)
+}
+```
+
+## True parameters
+
+Correspondance avec `Gneiting()` :
+$(a|u|)^{2b} = a_{\text{sim}}|u|^{\alpha}$ donc $b = \alpha/2$ et $a = a_{\text{sim}}^{1/\alpha}$ ;
+$c = \beta = 1$ ; pas de terme temporel pur ($\rho^{(1)}_{ij} = 0$) ;
+pas de facteur $e^{-r^{(2)}|u|}$ ($r^{(2)} = 0$) ; $\rho^{(2)}_{ij} = \sigma_{ij}$.
+
+```{r parm-true, message=FALSE, warning=FALSE}
+ep <- generate_variable_index_pairs(names)
+
+parm_true <- do.call(rbind, lapply(seq_len(nrow(ep)), function(k) {
+  vi1 <- which(names == ep[k, "v1"])
+  vi2 <- which(names == ep[k, "v2"])
+  data.frame(
+    v1 = ep[k, "v1"], v2 = ep[k, "v2"],
+    a = a^(1/alpha), b = alpha/2, c = 1,         # psi(u) = 1 + 0.5 |u|
+    d = a^(1/alpha), e = alpha/2,                # sans effet (Ai = 0)
+    Ai = A_params[vi1], Aj = A_params[vi2],
+    aii = rs[vi1], ajj = rs[vi2],
+    nuii = nu[vi1], nujj = nu[vi2],
+    rho1ij = 0,                                  # pas de terme temporel pur
+    r2ii = 0, r2jj = 0,                          # pas de exp(-r2 |u|)
+    r1ii = 1, r1jj = 1,                          # sans effet (rho1ij = 0), > 0 pour éviter 0/0
+    rho2ij = Sigma_target[vi1, vi2]              # sigma_ij : 1 ou 0.7
+  )
+}))
+parm_true
+```
+
+## Simulations
+
+```{r simulations, eval=FALSE}
+nb_estimation <- 50    # au moins 30 pour une erreur standard fiable
+estim_results <- list()
+
+for (it in 1:nb_estimation) {
+  set.seed(1000 + it)
+  print(paste("Simulation run :", it))
+  estim_results[[it]] <- list(
+    estimation = NULL,
+    Z = generate_Z(t_seq, spatial_coordinates, L = L)
+  )
+}
+```
+
+## Empirical vs theoretical covariance
+
+Une estimation par simulation, puis moyenne et erreur standard entre simulations.
+La théorie est évaluée à la distance moyenne réelle des paires de chaque classe.
+
+```{r emp-cov, eval=FALSE}
+nb_points_distance <- 12
+par_cols <- c("a","b","c","d","e","Ai","Aj","aii","ajj","nuii","nujj",
+              "rho1ij","r2ii","r2jj","r1ii","r1jj")
+
+emp_all_runs <- do.call(rbind, lapply(seq_len(nb_estimation), function(k) {
+  Z_k <- estim_results[[k]]$Z
+  do.call(rbind, lapply(seq_len(nrow(ep)), function(i) {
+    v1 <- ep[i, "v1"];  vi1 <- which(names == v1)
+    v2 <- ep[i, "v2"];  vi2 <- which(names == v2)
+    res <- empirical_st_cov_pair(Z_k[,,vi1], Z_k[,,vi2],
+                                 wt_id, dates, spatial_coordinates,
+                                 lagstime = 0:tmax,
+                                 nb_points_distance = nb_points_distance)
+    res$v1 <- v1;  res$v2 <- v2;  res$run <- k
+    res
+  }))
+}))
+
+# théorie à la distance moyenne de chaque classe
+emp_all_runs$theory <- mapply(function(v1, v2, h, u) {
+  pr <- parm_true[parm_true$v1 == v1 & parm_true$v2 == v2, ]
+  Gneiting(h, u, as.numeric(pr[, par_cols]), pr$rho2ij)
+}, emp_all_runs$v1, emp_all_runs$v2, emp_all_runs$dist_mean, emp_all_runs$lagtime)
+
+emp_summary <- summarise_runs(emp_all_runs)
+
+cat("max |z| =", round(max(abs(emp_summary$z), na.rm = TRUE), 2), "\n")
+aggregate(cbind(ecart = cov - theory, z = z) ~ v1 + v2 + lagtime,
+          emp_summary, function(x) round(mean(x), 3))
+```
+
+## Plotting
+
+```{r plot, eval=FALSE}
+# points : moyenne empirique ; traits : théorie
+vgm <- transform(emp_summary, dist = dist_mean, vgmsim = theory, vgmsim_true = theory)
+plot_multivariate_st_covariances(vgm, names = names)
+
+# avec bandes ± 2 erreurs standard
+bvgm <- transform(emp_summary, dist = dist_mean, mid = cov,
+                  lo = cov - 2 * se, hi = cov + 2 * se, vgmsim = theory)
+plot_band_covariances(bvgm, names = names)
+```
