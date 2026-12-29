@@ -136,8 +136,8 @@ full_spatio_temporal_cov <- function(h, u, par, rho2ij) {
   r2ij <- sqrt((r2ii^2 + r2jj^2) / 2)
   
   # Weights
-  w1 <- sqrt(r1ii * r1jj) / r1ij
-  w2 <- sqrt(r2ii * r2jj) / r2ij
+  w1 <- ifelse(r1ij > 0, sqrt(r1ii * r1jj) / r1ij, 1)
+  w2 <- ifelse(r2ij > 0, sqrt(r2ii * r2jj) / r2ij, 1)
   
   beta1ij <- rho1ij * w1
   beta2ij <- rho2ij * w2
