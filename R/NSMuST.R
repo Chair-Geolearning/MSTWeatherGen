@@ -417,15 +417,40 @@ SimulateGauIncrements = function(params) {
   return(t(chS))
 }
 
+pdfXi = function(x, shape = 1, rate = 1){
+  # Computes the inverse-gamma PDF InvGamma(shape, rate) at x.
+  # It is the proposal density q used to draw Xi in SimulateParsimNS:
+  #   q(x) = rate^shape / Gamma(shape) * x^(-shape - 1) * exp(-rate / x)
+  # (computed on the log scale for numerical stability).
+  #
+  # Arguments:
+  #   x: Numeric vector (or scalar) of positive values.
+  #   shape: Shape parameter of the inverse-gamma distribution (default 1).
+  #   rate: Rate parameter of the inverse-gamma distribution (default 1).
+  #
+  # Returns:
+  #   The value(s) of the inverse-gamma PDF at x.
+  
+  log_density = shape * log(rate) - lgamma(shape) - (shape + 1) * log(x) - rate / x
+  return(exp(log_density))
+}
 
-pdfXi = function(x, shape = 1, rate = 1)
-  exp(shape*log(rate) - lgamma(shape) - (shape + 1)*log(x) - rate/x)
 
-
-
-SimulateXi = function(n, shape = 1, rate = 1)
-  1 / stats::rgamma(n, shape = shape, rate = rate)
-
+SimulateXi = function(n, shape = 1, rate = 1){
+  # Samples from the inverse-gamma distribution InvGamma(shape, rate):
+  # if G ~ Gamma(shape, rate), then 1/G ~ InvGamma(shape, rate).
+  # Used to draw Xi for each wave in SimulateParsimNS.
+  #
+  # Arguments:
+  #   n: Integer, number of samples to draw.
+  #   shape: Shape parameter of the inverse-gamma distribution (default 1).
+  #   rate: Rate parameter of the inverse-gamma distribution (default 1).
+  #
+  # Returns:
+  #   A numeric vector of length n sampled from InvGamma(shape, rate).
+  
+  return(1 / stats::rgamma(n, shape = shape, rate = rate))
+}
 
 
 precompute_aniso = function(aniso_fun, t_vals, spatial_coordinates) {
