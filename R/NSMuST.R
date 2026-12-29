@@ -61,13 +61,18 @@ SimulateParsimNS = function(L, ns, nt, p, params, spatial_coordinates, SpectralD
   }
   rm(matern_precomp_list)
   gc()
+  xi_rate  = if (!is.null(params$xi_rate))  params$xi_rate  else min(r_3D)^2 / 4
+  xi_shape = if (!is.null(params$xi_shape)) params$xi_shape else min(0.5, min(nu_3D))
+  if (xi_rate >= min(r_3D)^2 / 2 || xi_shape >= 2 * min(nu_3D))
+    warning("SimulateParsimNS: xi_rate ou xi_shape trop grand : variance infinie des poids.")
   #### SigmaFun -> 4D array (nt, ns, 2,2) for p=2 dimension
   SigmaFun_precomp = precompute_sigma_fun(params$Sigma_fun, params$t, spatial_coordinates)
   
   SigmaFun_4D = array(0, dim = c(nt, ns, p, p))
   for(t_idx in seq_len(nt)) {
     for(s_idx in seq_len(ns)) {
-      SigmaFun_4D[t_idx, s_idx, , ] = SigmaFun_precomp[[t_idx]][[s_idx]]
+      S_ts = as.matrix(SigmaFun_precomp[[t_idx]][[s_idx]])
+      SigmaFun_4D[t_idx, s_idx, , ] = t(chol(S_ts + diag(1e-10, p)))
     }
   }
   rm(SigmaFun_precomp)
@@ -410,30 +415,14 @@ SimulateGauIncrements = function(params) {
 }
 
 
-pdfXi = function(x){
-  # Computes the inverse-gamma PDF (shape=1) for a numeric scalar/vector x.
-  #
-  # Arguments:
-  #   x: Numeric vector (or scalar) at which the inverse-gamma density is evaluated.
-  #
-  # Returns:
-  #   The value(s) of the inverse-gamma PDF at x (shape=1).
-  
-  return(invgamma::dinvgamma(x, shape = 1))
-}
+pdfXi = function(x, shape = 1, rate = 1)
+  exp(shape*log(rate) - lgamma(shape) - (shape + 1)*log(x) - rate/x)
 
 
-SimulateXi = function(n){
-  # Samples from the inverse-gamma distribution (shape=1).
-  #
-  # Arguments:
-  #   n: Integer specifying how many samples to draw from the inverse-gamma distribution.
-  #
-  # Returns:
-  #   A numeric vector of length n sampled from the inverse-gamma distribution (shape=1).
-  
-  return(invgamma::rinvgamma(n, shape = 1))
-}
+
+SimulateXi = function(n, shape = 1, rate = 1)
+  1 / stats::rgamma(n, shape = shape, rate = rate)
+
 
 
 precompute_aniso = function(aniso_fun, t_vals, spatial_coordinates) {
