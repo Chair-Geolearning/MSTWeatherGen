@@ -234,29 +234,25 @@ dimnames(Z)[[3]] = names
 # Vrais paramètres de génération mis en forme
 
 ```{r eval=FALSE}
-rs_true   <- rs
-nu_true   <- nu
-r_t_true  <- r_t
-A_true    <- A_params
-rho_cross <- rho_cross
-
 ep <- generate_variable_index_pairs(names)
 
-parm_true <- do.call(rbind, lapply(seq_len(nrow(ep)), function(i) {
-  vi1 <- which(names == ep[i, "v1"])
-  vi2 <- which(names == ep[i, "v2"])
+parm_true <- do.call(rbind, lapply(seq_len(nrow(ep)), function(k) {
+  vi1 <- which(names == ep[k, "v1"])
+  vi2 <- which(names == ep[k, "v2"])
   data.frame(
-    v1 = ep[i, "v1"], v2 = ep[i, "v2"],
-    a = 0.5, b = 1, c = 1, d = 0.5, e = 1,
-    Ai = A_true[vi1], Aj = A_true[vi2],
-    aii = rs_true[vi1], ajj = rs_true[vi2],
-    nuii = nu_true[vi1], nujj = nu_true[vi2],
-    rho1ij = ifelse(vi1 == vi2, 1, rho_cross),
-    r2ii = r_t_true[vi1], r2jj = r_t_true[vi2],
-    r1ii = r_t_true[vi1], r1jj = r_t_true[vi2],
-    rho2ij = ifelse(vi1 == vi2, 1, rho_cross)
+    v1 = ep[k, "v1"], v2 = ep[k, "v2"],
+    a = a^(1/alpha), b = alpha/2, c = 1,          # eta(u) = 1 + a |u|^alpha
+    d = a^(1/alpha), e = alpha/2,                 # sans effet (Ai = 0)
+    Ai = A_params[vi1], Aj = A_params[vi2],
+    aii = rs[vi1], ajj = rs[vi2],
+    nuii = nu[vi1], nujj = nu[vi2],
+    rho1ij = rho1[vi1, vi2],                      # C1
+    r2ii = r2[vi1], r2jj = r2[vi2],
+    r1ii = r1[vi1], r1jj = r1[vi2],
+    rho2ij = rho_T2[vi1, vi2] * Sigma_GM[vi1, vi2]   # C2 : produit des covariances
   )
 }))
+parm_true
 ```
 
 #### Part 3 Simulations. 
@@ -270,7 +266,7 @@ for( it in 1:nb_estimation) {
 
   print(paste("Estimation run :",it))
   #set.seed(14357+it)
-  Z <- generate_Z(t_seq, spatial_coordinates)
+  Z <- generate_Z(t_seq, spatial_coordinates, L = L)
 
   estim_results[[it]] <- list(
     estimation = NULL,  # NULL ici
