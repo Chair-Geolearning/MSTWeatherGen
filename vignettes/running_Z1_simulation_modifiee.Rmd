@@ -41,8 +41,6 @@ The expected organization of `Z` is:
 ### Generate Z
 
 ```{r , eval=FALSE}
-library(invgamma)
-
 # Set seed if you want
 #set.seed(14347)
 
@@ -61,101 +59,68 @@ t_seq = seq(1, 40, by = temporal_resolution)
 # ══════════════════════════════════════════════════════════════════════════════
 # PARAMÈTRES (modifiables ici)
 # ══════════════════════════════════════════════════════════════════════════════
-rs         <- c(0.2, 0.5, 1.0)     # aii 
-nu         <- c(0.5, 1.0, 2.0)     # nuii : lissages Matérn fixes maintenant dans l'estimation
-r_t        <- c(0.2, 0.4, 0.6)  # r1ii = r2ii : taux décroissance temporelle mis a 1000 et a tester a 0.0001
-A_params   <- c(0.0, 0.0, 0.0)    # Ai : non-séparabilité mis a zero
-rho_cross  <- 0.7                  # corrélation croisée entre variables
-a = 1/2   # a=d
-e = 1  #b=e, with c=1
-alpha=1
-delta=0
+# --- C2 : partie spatiale (Gneiting–Matérn) ---
+rs        <- c(0.2, 0.5, 1.0)     # aii
+nu        <- c(0.5, 1.0, 2.0)     # nuii
+A_params  <- c(0.0, 0.0, 0.0)     # Ai
+a         <- 1/2                  # eta(u) = 1 + a |u|^alpha
+alpha     <- 1
+delta     <- 0
+L         <- 3000                 # nombre d'ondes
+rho_cross <- 0.7
+Sigma_GM  <- matrix(rho_cross, 3, 3); diag(Sigma_GM) <- 1   # COVARIANCE du champ GM
+
+# --- C2 : partie temporelle exp(-r2 |u|) ---
+r2        <- c(0.2, 0.4, 0.6)
+rho_T2    <- matrix(rho_cross, 3, 3); diag(rho_T2) <- 1
+
+# --- C1 : composante purement temporelle ---
+r1        <- c(0.2, 0.4, 0.6)
+rho1      <- matrix(rho_cross, 3, 3); diag(rho1) <- 1
+
+# Loi de tirage de Xi : InvGamma(xi_shape, xi_rate)
+# (variance finie si xi_rate < min(rs)^2/2 et xi_shape < 2*min(nu))
+# Valeurs de vignette_full, pour reproduire exactement ses résultats :
+xi_rate  <- min(rs)^2 / 4
+xi_shape <- 1     # = 2*min(nu) : à la limite -> warning du package.
+                  # Mettre 0.5 (défaut du package) pour une convergence plus sûre.
 
 
-generate_Z <- function(t_seq, spatial_coordinates){
-  ns = nrow(spatial_coordinates)   
-  nt = length(t_seq)  
+generate_Z <- function(t_seq, spatial_coordinates, L = 3000) {
+  ns = nrow(spatial_coordinates)
+  nt = length(t_seq)
+  p  = 3
 
-  p = 3 # Number of variables observed
-  L = 3000 # Number of waves
+  # ── Z_GM : champ de Gneiting–Matérn ─────────────────────────────────────────
+  SpectralPars = lapply(seq_len(p), function(k) {
+    force(k)
+    function(t_val, s_coord) list(nu = nu[k], r = rs[k])
+  })
+  # Sigma_fun renvoie la COVARIANCE (le package en prend la racine de Cholesky)
+  Sigma_fun    = function(t_val, s_coord) Sigma_GM
+  anisotropies = rep(list(function(t_val, s_coord) diag(2)), p)   # isotrope
 
-  # Define Matern covariance function parameters
-  matern_fun1 = function(t_val, s_coord) {
-    list(nu=nu[1], r=rs[1])
-  }
-  matern_fun2 = function(t_val, s_coord) {
-    list(nu=nu[2], r=rs[2])
-  }
-  matern_fun3 = function(t_val, s_coord) {
-    list(nu=nu[3], r=rs[3])
-  }
-  SpectralPars = list(matern_fun1, matern_fun2, matern_fun3)
+  params = list(p = p, nt = nt, t = t_seq,
+                A = A_params, a = a, alpha = alpha, delta = delta,
+                anisotropies = anisotropies, SpectralPars = SpectralPars,
+                Sigma_fun = Sigma_fun, rs = rs, nu = nu,
+                xi_rate = xi_rate, xi_shape = xi_shape)
 
-  # Define covariance structure (between variables) function
-  Sigma_fun = function(t_val, s_coord) {
-    M = matrix(0.7,ncol=3,nrow=3)
-    diag(M) = 1
-    return(M)
-  }
-
-  # Define anisotropy functions for Isotropic case
-  aniso_fun1 = aniso_fun2 = aniso_fun3 = function(t_val, s_coord) {
-    diag(2)
-  }
-  anisotropies = list(aniso_fun1, aniso_fun2, aniso_fun3)
-
-  # Define simulation parameters
-  params = list(
-    p = p,
-    nt = nt,
-    t = t_seq,
-    A = A_params, # paramètres A_i mis a 0
-    a = a,   # a=d
-    alpha = alpha, # b=e, with c=1
-    delta = delta, # does not exist in MSTWeatherGen
-    b = e, # non-separability - does not exist in MSTWeatherGen
-    anisotropies = anisotropies,
-    SpectralPars = SpectralPars,
-    Sigma_fun    = Sigma_fun,
-    rs = rs, 
-    nu = nu)
-
-  # Run spatio-temporal simulation 
-  Z1 = SimulateParsimNS(
-    L                  = L,
-    ns                 = ns,
-    nt                 = nt,
-    p                  = p,
-    params             = params,
+  # (warning xi_shape = 2*min(nu) attendu avec les valeurs de vignette_full)
+  Z_GM = suppressWarnings(SimulateParsimNS(
+    L = L, ns = ns, nt = nt, p = p, params = params,
     spatial_coordinates = spatial_coordinates,
     SpectralDensity = MaternSpectralDensity3D,
-    parallelize        = F, 
-    batch_size = 100,
-    n_cores = 4
-  )
+    parallelize = FALSE, batch_size = 100, n_cores = 4))
 
-  dimnames(Z1)[[3]] <- c("v1","v2","v3")
+  # ── Z_T1, Z_T2 : processus purement temporels (simulation exacte) ───────────
+  Z_T1 = TemporalSim(nt, r1, rho1)     # C1(u)
+  Z_T2 = TemporalSim(nt, r2, rho_T2)   # rho_T2 * w2 * exp(-r2 |u|)
 
-  r_t = r_t # r¹ii et r²ii 
-  rho  = Sigma_fun(1,1)
-  Z_T1 = TemporalSim(nt,r_t,rho)
-  Z_T2 = TemporalSim(nt,r_t,rho)
-
-  # 1. Construction de Z (boucle sur i ET k)
-  Z = Z1
- 
-  for (i in seq_len(ns)) {
-    for (k in seq_len(p)) {
-      Z[,i,k] = (Z_T2[,k]*Z1[,i,k] + Z_T1[,k])/sqrt(2)
-    }
-  }
-  
-  # 2. Standardisation (boucle sur k seulement, APRÈS construction) Ca a ete rajoute.
-  # for (k in seq_len(p)) {
-  #   Zk <- Z[,,k]
-  #   Z[,,k] <- (Zk - mean(Zk)) / sd(Zk)
-  # }
-  
+  # ── Z = Z_T1 + Z_T2 * Z_GM  ->  C = C1 + C2 ─────────────────────────────────
+  Z = Z_GM
+  for (k in seq_len(p)) Z[, , k] = Z_T1[, k] + Z_T2[, k] * Z_GM[, , k]
+  dimnames(Z)[[3]] <- c("v1", "v2", "v3")
   return(Z)
 }
 
@@ -166,8 +131,9 @@ generate_Z <- function(t_seq, spatial_coordinates){
 Plot two variables at a time T
 ```{r eval=FALSE}
 library(dplyr)
+library(ggplot2)
 
-Z = generate_Z(t_seq, spatial_coordinates)
+Z = generate_Z(t_seq, spatial_coordinates, L = L)
 
 T = 1
 variables = c("v1","v3")
