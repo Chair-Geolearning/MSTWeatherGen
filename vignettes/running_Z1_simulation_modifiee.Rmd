@@ -355,43 +355,49 @@ parm_mean'
 ####    on choisit nb de points distance sinn trop grands nombre de paires en plusieur millions
 
 ```{r eval=FALSE}
-empirical_st_cov_pair <- function(data_v1, data_v2, wt_id, dates,
-                                   coordinates, lagstime = 0:tmax,nb_points_distance = 10) {
-  
-  dst       <- round(as.matrix(dist(coordinates)), 3) #length(dst) = 298116
-  dist_grid <- sort(unique(dst[dst >= 0])) #length(dist_grid) = 278
-  #dist_cov <- seq(from=0, to=max(dist_grid), length.out=nb_points_distance)  
-  #length(dist_grid) = nb_points_distance = 10 ici
-  dist_cov <- seq(0, max(dist_grid)/2, length.out = nb_points_distance)
+empirical_st_cov_pair <- function(data_v1, data_v2, wt_id, dates, coordinates,
+                                  lagstime = 0:3,
+                                  nb_points_distance = 10,
+                                  h_max = NULL,
+                                  center = c("none", "global"),
+                                  symmetrize = TRUE) {
+  center <- match.arg(center)
+  dst    <- round(as.matrix(stats::dist(coordinates)), 3)
+  if (is.null(h_max)) h_max <- max(dst) / 2
+  step   <- h_max / (nb_points_distance - 1)
 
-  #tol <- max(dist_grid) / (2 * (nb_points_distance - 1)) #max-min/2*nb_points_distance : demi largeur en qqsorte entre deux points h.
-  tol <- (max(dist_grid)/2) / (2 * (nb_points_distance - 1))   # = 0.3
+  # classe de chaque paire de sites : 0 = même site, k = distance ~ k * step
+  cls <- ifelse(dst == 0, 0L, pmax(1L, as.integer(round(dst / step))))
+  cls[cls > nb_points_distance - 1] <- NA
+  classes <- 0:(nb_points_distance - 1)
+  masks   <- lapply(classes, function(k) !is.na(cls) & cls == k)
+  np      <- vapply(masks, sum, numeric(1))
+  d_mean  <- vapply(masks, function(m) if (any(m)) mean(dst[m]) else NA_real_, numeric(1))
+
+  if (center == "global") {
+    data_v1 <- data_v1 - mean(data_v1[wt_id, ], na.rm = TRUE)
+    data_v2 <- data_v2 - mean(data_v2[wt_id, ], na.rm = TRUE)
+  }
+
   Ti <- generate_temporal_index_pairs(wt_id, dates, tmax = max(lagstime))
 
   do.call(rbind, lapply(lagstime, function(u) {
-    Ti_u <- Ti[Ti[, "u"] == u, , drop = FALSE] # On selectionne les Ti qui valent time lag u donc a time fixe, ie stationnaire la
-    #cov depend que de h
-
-    data.frame(
-      lagtime = u,
-      dist    = dist_cov,
-      cov     = sapply(dist_cov, function(h) {
-        # Pour chaque point h de la grille de distances :
-        # On cherche toutes les paires de stations (s1, s2) dont la distance
-        # tombe dans l'intervalle [h - tol, h + tol]
-        # abs(dst - h) = écart entre la vraie distance et le centre du bin h
-        # <= tol        = on garde seulement les bonnes paires 
-        sp_idx <- which(abs(dst - h) <= tol, arr.ind = TRUE) 
-        if (nrow(Ti_u) == 0 || nrow(sp_idx) == 0) return(NA_real_)
-
-        g  <- expand.grid(ti = seq_len(nrow(Ti_u)), si = seq_len(nrow(sp_idx)))
-        t1 <- Ti_u[g$ti, "t1"];  t2 <- Ti_u[g$ti, "t2"]
-        s1 <- sp_idx[g$si, 1];   s2 <- sp_idx[g$si, 2]
-
-        cov(data_v1[cbind(t1, s1)],
-            data_v2[cbind(t2, s2)])
-      })
-    )
+    Ti_u <- Ti[Ti[, "u"] == u, , drop = FALSE]
+    nT   <- nrow(Ti_u)
+    cv   <- rep(NA_real_, length(classes))
+    if (nT > 0) {
+      M <- crossprod(data_v1[Ti_u[, "t1"], , drop = FALSE],
+                     data_v2[Ti_u[, "t2"], , drop = FALSE])     # M[s1, s2] = somme sur t
+      if (symmetrize) {
+        M2 <- crossprod(data_v2[Ti_u[, "t1"], , drop = FALSE],
+                        data_v1[Ti_u[, "t2"], , drop = FALSE])
+        M  <- (M + t(M2)) / 2
+      }
+      cv <- vapply(seq_along(classes), function(k)
+        if (np[k] == 0) NA_real_ else sum(M[masks[[k]]]) / (nT * np[k]), numeric(1))
+    }
+    data.frame(lagtime = u, dist = classes * step, dist_mean = d_mean,
+               n_pairs = nT * np, cov = cv)
   }))
 }
 ```
