@@ -9,11 +9,16 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   
   source:
     name: Package source
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-pandoc@v2
@@ -46,6 +51,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@v4
@@ -81,6 +87,7 @@ jobs:
     name: Create GitHub release
     needs: [source, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - uses: actions/download-artifact@v4

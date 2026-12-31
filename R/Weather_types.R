@@ -41,15 +41,26 @@ utils::globalVariables(c("lon", "lat", "x"))
 #' @param data An array with dimensions [time, locations, variables] containing meteorological data.
 #' @param variables Names of variables used for constructing weather types, e.g., wind, temperature.
 #' @param dates Vector of dates corresponding to the first dimension of the data.
-#' @param n_wt Optional; predefined number of weather types to identify.
+#' @param n_wt Optional; predefined number of weather types to identify. Must be a
+#'   single integer `>= 1` (or a vector of such values, passed as `G` to
+#'   `mclust::Mclust`). When supplied, it takes precedence over `max_number_wt`,
+#'   which is then ignored (and not validated).
 #' @param coordinates Data frame (or matrix) containing coordinates of the locations.
-#' @param max_number_wt Optional; maximum number of weather types for automatic identification.
+#' @param max_number_wt Optional; maximum number of weather types for automatic
+#'   identification. A single integer `>= 1`; the number of types is chosen by BIC
+#'   among `G = 1:max_number_wt`. Ignored when `n_wt` is supplied. At least one of
+#'   `n_wt` / `max_number_wt` must be provided.
 #' @param threshold Threshold used for defining wet days in precipitation analysis (default=0).
 #' @param return_plots Logical indicating whether to return plots.
 #' @param names_units Units of the variables for labeling plots.
 #' @param dir Directory where to save the generated plots.
 #' @return A list containing the classification of each time point into weather types,
-#'   and optionally, plots illustrating the weather types.
+#'   and optionally, plots illustrating the weather types. The `model` element is
+#'   the fitted `mclust` object (useful to read the BIC-selected `$G` when
+#'   `max_number_wt` is used).
+#'
+#' @note Precedence: if both `n_wt` and `max_number_wt` are given, `n_wt` wins
+#'   and `max_number_wt` is silently ignored.
 #'
 #' @keywords internal
 #' @import viridis
@@ -62,15 +73,25 @@ weather_types <- function(data, variables, dates, n_wt = NULL, coordinates,
   if (return_plots & missing(dir)) stop("provide dir to save plots")
 
   # Determine the range of weather types to consider
-  if (is.null(n_wt)) {
-    if (missing(max_number_wt)) {
-      stop("Provide either n_wt or max_number_wt")
-    } else {
-      n_w <- 1:max_number_wt
+  # (n_wt takes precedence over max_number_wt; the latter is then ignored)
+  if (!is.null(n_wt)) {
+    if (!is.numeric(n_wt) || length(n_wt) == 0 || anyNA(n_wt) ||
+      any(n_wt < 1) || any(n_wt != round(n_wt))) {
+      stop("`n_wt` must be a positive integer (>= 1); got ", format(n_wt), call. = FALSE)
     }
-  } else {
     n_w <- n_wt
     plot_bic <- NULL
+  } else if (missing(max_number_wt) || is.null(max_number_wt)) {
+    stop("Provide either `n_wt` or `max_number_wt`.", call. = FALSE)
+  } else {
+    if (!is.numeric(max_number_wt) || length(max_number_wt) != 1 || is.na(max_number_wt) ||
+      max_number_wt < 1 || max_number_wt != round(max_number_wt)) {
+      stop("`max_number_wt` must be a single positive integer (>= 1); got ",
+        paste(format(max_number_wt), collapse = ", "),
+        call. = FALSE
+      )
+    }
+    n_w <- 1:max_number_wt
   }
 
   # Compress data using specified method

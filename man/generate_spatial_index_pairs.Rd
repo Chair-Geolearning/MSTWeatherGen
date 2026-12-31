@@ -4,14 +4,18 @@
 \alias{generate_spatial_index_pairs}
 \title{Generate Spatial Index Pairs}
 \usage{
-generate_spatial_index_pairs(coordinates, n1, n2)
+generate_spatial_index_pairs(coordinates, dist_matrix, n1, n2)
 }
 \arguments{
 \item{coordinates}{A matrix or data frame containing the coordinates of points.}
 
-\item{n1}{The number of points to uniformly distribute across the spatial domain.}
+\item{dist_matrix}{distances matrix between coordinates points}
 
-\item{n2}{The number of points to select based on proximity to each of the n1 points.}
+\item{n1}{The number of points to uniformly distribute across the spatial domain.
+Must be a single integer between 1 and the number of sites.}
+
+\item{n2}{The number of points to select based on proximity to each of the n1 points.
+Must be a single integer between 0 (centroids only) and the number of sites.}
 }
 \value{
 A matrix where each row represents a pair of indices corresponding to the spatial location pairs selected for analysis.

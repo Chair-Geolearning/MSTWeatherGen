@@ -24,11 +24,17 @@ weather_types(
 
 \item{dates}{Vector of dates corresponding to the first dimension of the data.}
 
-\item{n_wt}{Optional; predefined number of weather types to identify.}
+\item{n_wt}{Optional; predefined number of weather types to identify. Must be a
+single integer `>= 1` (or a vector of such values, passed as `G` to
+`mclust::Mclust`). When supplied, it takes precedence over `max_number_wt`,
+which is then ignored (and not validated).}
 
 \item{coordinates}{Data frame (or matrix) containing coordinates of the locations.}
 
-\item{max_number_wt}{Optional; maximum number of weather types for automatic identification.}
+\item{max_number_wt}{Optional; maximum number of weather types for automatic
+identification. A single integer `>= 1`; the number of types is chosen by BIC
+among `G = 1:max_number_wt`. Ignored when `n_wt` is supplied. At least one of
+`n_wt` / `max_number_wt` must be provided.}
 
 \item{threshold}{Threshold used for defining wet days in precipitation analysis (default=0).}
 
@@ -40,7 +46,9 @@ weather_types(
 }
 \value{
 A list containing the classification of each time point into weather types,
-  and optionally, plots illustrating the weather types.
+  and optionally, plots illustrating the weather types. The `model` element is
+  the fitted `mclust` object (useful to read the BIC-selected `$G` when
+  `max_number_wt` is used).
 }
 \description{
 Function to identify and visualize different weather types (WTs) based on input data.
@@ -48,5 +56,9 @@ Function to identify and visualize different weather types (WTs) based on input 
 \details{
 This function implements the methods described in Section 2.2, Paragraph 2 of the article
 *Stochastic Environmental Research and Risk Assessment, 2025* (DOI: 10.1007/s00477-024-02897-8).
+}
+\note{
+Precedence: if both `n_wt` and `max_number_wt` are given, `n_wt` wins
+  and `max_number_wt` is silently ignored.
 }
 \keyword{internal}

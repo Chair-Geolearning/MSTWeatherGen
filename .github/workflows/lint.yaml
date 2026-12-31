@@ -1,16 +1,28 @@
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 name: linteR
+run-name: lintr
 
-permissions: read-all
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # Set to true once the lint debt is cleared to make lint failures blocking.
+      LINTR_ERROR_ON_LINT: false
+
     steps:
       - uses: actions/checkout@v4
 
@@ -26,5 +38,3 @@ jobs:
       - name: Lint
         run: lintr::lint_package()
         shell: Rscript {0}
-        env:
-          LINTR_ERROR_ON_LINT: false

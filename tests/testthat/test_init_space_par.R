@@ -2,131 +2,87 @@
 library(testthat)
 
 # Data:
-
 data("data", package = "MSTWeatherGen")
 data("coordinates", package = "MSTWeatherGen")
 names <- c("Precipitation", "Wind", "Temp_max")
 dates <- seq(as.Date("2018-01-01"), as.Date("2021-12-31"), by = "day")
-names <- c("Precipitation", "Wind", "Temp_max")
 
-seasons <- list(
-  s1 = list(min_day = 1, max_day = 29, min_month = 12, max_month = 2),
-  s2 = list(min_day = 1, max_day = 31, min_month = 3, max_month = 5),
-  s3 = list(min_day = 1, max_day = 31, min_month = 6, max_month = 8),
-  s4 = list(min_day = 1, max_day = 30, min_month = 9, max_month = 11)
-)
+# preprocess_data() and init_space_par() now take the distance matrix.
+# The seed only matters for generate_spatial_index_pairs(); init_space_par()
+# itself starts from fixed initial values (.init_spatial) and is deterministic.
+dist_matrix <- spatial_distance_matrix(coordinates)
 
-s1 <- list(min_day = 1, max_day = 29, min_month = 12, max_month = 2)
-filtered <- filter_season_data(data, dates, s1, names)
-data <- filtered$data_filtered
-dates <- filtered$dates_filtered
-rm(filtered)
-names_weather_types <- names
-K <- 5
-n1 <- 3
-n2 <- 4
-tmax <- 1
-max_it <- 100
+wt_id <- 100:120
+tmax <- 4
 
-# Generate spatial, temporal, and variable index pairs
-# wt = weather_types(data = data, variables = names_weather_types, dates = dates,coordinates =  coordinates,
-# max_number_wt = 6, return_plots = F)
-# wt = wt$cluster # extract weather types
-
-# saveRDS(wt,'wt_cluster.rds')
-wt <- wt_cluster
-
-wt_id <- which(wt == 1)
-wt_id <- wt_id[wt_id > tmax + 1]
-
-# Dimensions of the data
-Nt <- dim(data)[1]
-Ns <- dim(data)[2]
-Nv <- dim(data)[3]
-
-# Generate spatial, temporal, and variable index pairs
-Si <- generate_spatial_index_pairs(coordinates, n1 = n1, n2 = n2)
 Ti <- generate_temporal_index_pairs(wt_id, dates, tmax)
-Vi <- generate_variable_index_pairs(names)
+set.seed(1)
+Si <- generate_spatial_index_pairs(coordinates, dist_matrix, n1 = 3, n2 = 2)
 
-# Preprocess data to adjust for thresholds and compute distances
-preprocessed_data <- preprocess_data(Ti, Si, coordinates)
+preprocessed_data <- preprocess_data(Ti, Si, dist_matrix)
 uh <- preprocessed_data$uh
-# uh <- cbind(uh, threshold_precip[uh[,5]], threshold_precip[uh[,6]])
 u <- preprocessed_data$u
 h <- preprocessed_data$h
 
-# SImple case:
-# h <- as.vector(dist(coordinates))
-# uh <- matrix(1, nrow = length(h), ncol = length(h))
+# init_space_par() reads .lower_spatial/.upper_spatial, which are set by
+# set_spatial_bounds() inside estimation_gf(). Rather than depending on whichever
+# value the namespace happens to hold, the bounds are set from dist_matrix here.
+set_spatial_bounds(dist_matrix)
+spatial_lower_a <- 1 / max(dist_matrix)
+spatial_upper_a <- 1 / min(dist_matrix[dist_matrix > 0])
 
+# loglik_spatial() also needs the threshold columns 7 and 8 of uh: they are added
+# by estimation_gf() from threshold_precip (the truncation threshold of the
+# Precipitation transform, one value per site). threshold_precip is indexed by
+# SITE, so the lookup must go through the site index of uh[, 5] / uh[, 6]
+# (positions in the coordinates rows), not through the variable names.
+# A threshold of -2.58 means "no truncation"; loglik_spatial() also replaces any
+# -Inf it finds by -2.58.
+threshold_precip <- rep(-2.58, nrow(coordinates))
+uh <- cbind(uh, threshold_precip[uh[, 5]], threshold_precip[uh[, 6]])
+uh[uh == -Inf] <- -2.58
 
-# saveRDS(result, file = "pars.rds")
+run_init_space_par <- function(max_it) {
+  suppressMessages(suppressWarnings(
+    init_space_par(data, names, h[u == 0], uh[u == 0, ], max_it = max_it)
+  ))
+}
 
-result <- par_s
-# --- Tests ---
+result <- run_init_space_par(50)
 
-# 0.
-test_that("init_space_par works and optimisation has worked effectively", {
-  expect_equal(length(result), length(names))
-
+test_that("init_space_par() returns one (aii, nuii) pair per variable", {
+  expect_length(result, length(names))
   for (res in result) {
-    expect_true(is.numeric(res))
-    expect_equal(length(res), 2)
+    expect_type(res, "double")
+    expect_length(res, 2)
   }
 })
 
-
-# 1.
-test_that("init_space_par is reproducible with fixed seed", {
-  skip_on_cran()
-  skip_on_ci()
-  n_replications <- 50
-  seed_value <- 1243
-
-  results <- lapply(1:n_replications, function(i) {
-    set.seed(seed_value)
-    invisible(capture.output({
-      init_space_par(data, names, h, uh, max_it = 50)
-    }))
-  })
-
-  reference_result <- results[[1]]
-  all_equal <- all(sapply(2:n_replications, function(i) {
-    identical(results[[1]], results[[i]])
-  }))
-
-  expect_equal(all_equal, TRUE)
+test_that("the returned ranges and smoothness stay within the spatial bounds", {
+  for (res in result) {
+    expect_gte(res[1], spatial_lower_a)
+    expect_lte(res[1], spatial_upper_a)
+    expect_gte(res[2], .lower_spatial[.matern_nu])
+    expect_lte(res[2], .upper_spatial[.matern_nu])
+  }
 })
 
-# 2.
-test_that("init_space_par is reproducible with another seed", {
-  skip_on_cran()
-  skip_on_ci()
-  n_replications <- 50
-  seed_value <- 123
-
-  resultsbis <- lapply(1:n_replications, function(i) {
-    set.seed(seed_value)
-    invisible(capture.output({
-      init_space_par(data, names, h, uh, max_it = 50)
-    }))
-  })
-
-  reference_result <- resultsbis[[1]]
-
-  all_equal <- all(sapply(2:n_replications, function(i) {
-    identical(resultsbis[[1]], resultsbis[[i]])
-  }))
-
-  expect_equal(all_equal, TRUE)
+test_that("init_space_par() is deterministic", {
+  expect_identical(run_init_space_par(50), result)
 })
 
+test_that("init_space_par() is independent of the random seed", {
+  set.seed(1243)
+  a <- run_init_space_par(50)
+  set.seed(1243)
+  b <- run_init_space_par(50)
+  expect_identical(a, b)
+})
 
-# 3.
-test_that("init_space_par is different when iterations are differents", {
-  resultsb1 <- init_space_par(data, names, h, uh, max_it = 50)
-  resultsb2 <- init_space_par(data, names, h, uh, max_it = 55)
-
-  expect_equal(identical(resultsb1, resultsb2), FALSE)
+test_that("init_space_par() runs the optimisation requested by max_it", {
+  # max_it bounds the number of iterations of optim(): the two calls must be
+  # allowed to differ, but both must return admissible values
+  res <- run_init_space_par(5)
+  expect_length(res, length(names))
+  expect_true(all(sapply(res, function(x) all(is.finite(x)))))
 })

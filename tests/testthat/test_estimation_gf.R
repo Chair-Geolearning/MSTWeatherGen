@@ -1,6 +1,8 @@
 # Libraries:
 library(testthat)
 
+## TODO rewrite using Z
+
 # Data:
 data("data", package = "MSTWeatherGen")
 data("coordinates", package = "MSTWeatherGen")
@@ -113,7 +115,7 @@ ax <- vgm[vgm$lagtime==0&vgm$dist==max(vgm$dist),]'
   #Estimate Gaussian field parameters
   result_test <- estimation_gf(data = data, wt_id = wt_id, max_it = max_it, dates = dates,
                                  tmax = tmax, names = names, coordinates = coordinates, n1 = n1,
-                                 n2 = n2, beta1 = vgm[vgm$lagtime==0&vgm$dist==max(vgm$dist),],
+                                 n2 = n2, rho1 = vgm[vgm$lagtime==0&vgm$dist==max(vgm$dist),],
                                  cr = cr, threshold_precip = threshold_precip[[k]])
 
 })
